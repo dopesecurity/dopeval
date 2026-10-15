@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "dopeval"
-version = "0.1.0"
+dynamic = ["version"]
 description = "Imperative evaluation framework for prompts and agents"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -34,6 +34,10 @@ Changelog = "https://github.com/dopesecurity/dopeval/blob/main/CHANGELOG.md"
 [project.scripts]
 dopeval = "dopeval.__main__:main"
 
+[tool.hatch.version]
+path = "VERSION"
+pattern = "^(?P<version>.+)$"
+
 [tool.hatch.build.targets.wheel]
 packages = ["src/dopeval"]
 exclude = ["**/__pycache__/**", "**/*.pyc"]
@@ -41,10 +45,12 @@ exclude = ["**/__pycache__/**", "**/*.pyc"]
 [tool.hatch.build.targets.sdist]
 include = [
     "/.gitignore",
+    "/CHANGELOG.md",
     "/CONTRIBUTING.md",
     "/LICENSE",
     "/README.md",
     "/SECURITY.md",
+    "/VERSION",
     "/docs",
     "/example",
     "/pyproject.toml",

@@ -10,7 +10,7 @@ from zipfile import ZipFile
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = "0.1.0"
+VERSION = (ROOT / "VERSION").read_text().strip()
 DIST_INFO = f"dopeval-{VERSION}.dist-info"
 
 
@@ -63,10 +63,12 @@ def test_source_distribution_contains_project_sources_and_current_root_files(
         *(_repository_files(directory) for directory in ("docs", "example", "src", "tests")),
         {
             ".gitignore",
+            "CHANGELOG.md",
             "CONTRIBUTING.md",
             "LICENSE",
             "README.md",
             "SECURITY.md",
+            "VERSION",
             "pyproject.toml",
             "uv.lock",
             "PKG-INFO",
