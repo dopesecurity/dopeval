@@ -1,6 +1,7 @@
 import glob
 import json
 from pathlib import Path
+from typing import Any
 
 
 def _validate_path(*, runs_dir: Path, path: Path) -> Path:
@@ -19,7 +20,7 @@ def _object(pairs: list[tuple[str, object]]) -> dict[str, object]:
     return value
 
 
-def write_artifact(*, runs_dir: Path, path: Path, artifact: dict) -> Path:
+def write_artifact(*, runs_dir: Path, path: Path, artifact: dict[str, Any]) -> Path:
     """Write an artifact as JSON to ``path`` under ``runs_dir`` and return the path.
 
     Parent directories are created as needed.
@@ -33,7 +34,9 @@ def write_artifact(*, runs_dir: Path, path: Path, artifact: dict) -> Path:
     return path
 
 
-def load_artifacts(*, runs_dir: Path, pattern: str) -> list[tuple[Path, dict]]:
+def load_artifacts(
+    *, runs_dir: Path, pattern: str
+) -> list[tuple[Path, dict[str, Any]]]:
     """Load every artifact matching a glob pattern, sorted by path.
 
     Returns:

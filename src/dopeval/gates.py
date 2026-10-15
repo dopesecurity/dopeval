@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 from enum import Enum
-from typing import Any, TypeAlias
+from typing import Any, TypeAlias, cast
 
 from dopeval.metrics import MetricDefinition, MetricValueType
 
@@ -104,7 +104,7 @@ def _gate_value(
     value_name = (
         "pass_rate" if metric.value_type is MetricValueType.BOOLEAN else "mean_score"
     )
-    return metrics.get(metric.name, {}).get(value_name)
+    return cast(float | None, metrics.get(metric.name, {}).get(value_name))
 
 
 def _gate_minimum(

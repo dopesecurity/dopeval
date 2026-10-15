@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
 from types import ModuleType
-from typing import Any
+from typing import Any, cast
 
 from dopeval.definitions import TestDefinition
 
@@ -37,9 +37,9 @@ class RunEnvironment:
 class TestSplits:
     """The explicit eval, holdout, and inactive membership of a suite."""
 
-    eval: tuple[TestDefinition, ...]
-    holdout: tuple[TestDefinition, ...]
-    inactive: tuple[TestDefinition, ...] = ()
+    eval: tuple[TestDefinition[None], ...]
+    holdout: tuple[TestDefinition[None], ...]
+    inactive: tuple[TestDefinition[None], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -64,7 +64,7 @@ class LoadedSuite:
     runs_dir: Path
 
 
-def active_tests(suite: SuiteDefinition) -> tuple[TestDefinition, ...]:
+def active_tests(suite: SuiteDefinition) -> tuple[TestDefinition[None], ...]:
     """Return active tests in baseline order: eval followed by holdout."""
 
     return suite.splits.eval + suite.splits.holdout
@@ -72,7 +72,7 @@ def active_tests(suite: SuiteDefinition) -> tuple[TestDefinition, ...]:
 
 def select_tests(
     *, suite: SuiteDefinition, split: Split | None
-) -> tuple[TestDefinition, ...]:
+) -> tuple[TestDefinition[None], ...]:
     """Return the manifest entries selected by a flow."""
 
     if split is Split.EVAL:
@@ -85,7 +85,7 @@ def select_tests(
 def _defined(module: ModuleType, name: str) -> Callable[..., Any] | None:
     value = vars(module).get(name)
     if callable(value) and getattr(value, "__module__", None) == module.__name__:
-        return value
+        return cast(Callable[..., Any], value)
     return None
 
 
@@ -212,7 +212,7 @@ def _import_suite(directory: Path) -> tuple[ModuleType, _SuiteImportContext]:
     import_context = _SuiteImportContext(directory, package_name)
 
     package = ModuleType(package_name)
-    package.__path__ = [str(directory)]  # type: ignore[attr-defined]
+    package.__path__ = [str(directory)]
     package.__package__ = package_name
     package.__file__ = str(directory / "__init__.py")
     package_spec = importlib.util.spec_from_loader(

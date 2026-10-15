@@ -10,11 +10,52 @@ import subprocess
 from collections import Counter
 from pathlib import Path
 from statistics import fmean
+from typing import Literal, TypedDict, cast
 
 from dopeval.baseline import baseline_bucket
 
 
-def _num(value):
+class BaselineMeta(TypedDict, total=False):
+    prompt_sha256: str
+    corpus_sha256: str
+    corpus_count: int
+    runs: int
+    judge: str
+    model: str
+    reasoning_effort: str
+    test_fingerprints: dict[str, str]
+    case_fingerprints: dict[str, str]
+
+
+Evidence = dict[str, bool | float]
+Tests = dict[str, dict[str, Evidence]]
+LegacyBucket = dict[str, list[str]]
+
+
+class LegacyCheckAggregate(TypedDict):
+    accuracy: float
+
+
+class LegacyAggregate(TypedDict):
+    per_check: dict[str, LegacyCheckAggregate]
+
+
+class Baseline(TypedDict, total=False):
+    meta: BaselineMeta
+    tests: Tests
+    gate: LegacyBucket
+    backlog: LegacyBucket
+    flaky: LegacyBucket
+    aggregate: LegacyAggregate
+
+
+NoteBlock = tuple[Literal["note"], str]
+TableBlock = tuple[Literal["table"], str, list[str], list[list[str]]]
+ListBlock = tuple[Literal["list"], str, list[str]]
+Block = NoteBlock | TableBlock | ListBlock
+
+
+def _num(value: object) -> str:
     if value is None:
         return "-"
     if isinstance(value, float):
@@ -22,30 +63,29 @@ def _num(value):
     return str(value)
 
 
-def _delta(previous, current):
+def _delta(previous: int | float | None, current: int | float | None) -> str:
     if previous is None or current is None:
         return "-"
-    d = current - previous
     if isinstance(previous, int) and isinstance(current, int):
-        return f"{d:+d}"
-    return f"{d:+.3f}"
+        return f"{current - previous:+d}"
+    return f"{current - previous:+.3f}"
 
 
-def _test_fingerprints(meta):
+def _test_fingerprints(meta: BaselineMeta) -> dict[str, str]:
     # TODO(#5036): Drop case_fingerprints once main contains a renamed baseline.
     return meta.get("test_fingerprints", meta.get("case_fingerprints", {}))
 
 
-def _test_metric_statuses(baseline):
+def _test_metric_statuses(baseline: Baseline) -> dict[tuple[str, str], str]:
     # TODO(#5036): Remove the legacy branch once main contains the native baseline.
     if "tests" not in baseline:
-        statuses = {}
-        for legacy_bucket, bucket in (
-            ("gate", "stable_pass"),
-            ("backlog", "stable_fail"),
-            ("flaky", "flaky"),
+        statuses: dict[tuple[str, str], str] = {}
+        for metrics_by_test, bucket in (
+            (baseline.get("gate", {}), "stable_pass"),
+            (baseline.get("backlog", {}), "stable_fail"),
+            (baseline.get("flaky", {}), "flaky"),
         ):
-            for test_id, metrics in baseline.get(legacy_bucket, {}).items():
+            for test_id, metrics in metrics_by_test.items():
                 for metric_name in metrics:
                     statuses[(test_id, metric_name)] = bucket
         return statuses
@@ -56,14 +96,14 @@ def _test_metric_statuses(baseline):
     }
 
 
-def _bucket_counts(statuses):
+def _bucket_counts(statuses: dict[tuple[str, str], str]) -> dict[str, int]:
     counts = Counter(statuses.values())
     return {
         bucket: counts[bucket] for bucket in ("stable_pass", "stable_fail", "flaky")
     }
 
 
-def _metric_values(baseline):
+def _metric_values(baseline: Baseline) -> dict[str, float]:
     # TODO(#5036): Remove the legacy branch once main contains the native baseline.
     if "tests" not in baseline:
         return {
@@ -72,7 +112,7 @@ def _metric_values(baseline):
             .get("per_check", {})
             .items()
         }
-    values = {}
+    values: dict[str, list[float]] = {}
     for metrics in baseline["tests"].values():
         for metric_name, evidence in metrics.items():
             value = evidence.get("score", float(evidence["passed"]))
@@ -80,14 +120,14 @@ def _metric_values(baseline):
     return {metric: fmean(observations) for metric, observations in values.items()}
 
 
-def build_blocks(previous, current):
+def build_blocks(previous: Baseline, current: Baseline) -> list[Block]:
     """Compare two baselines and return renderable diff blocks.
 
     Blocks cover configuration, bucket counts, per-metric values, bucket
     transitions, and added, removed, or changed tests.
     """
     pm, cm = previous.get("meta", {}), current.get("meta", {})
-    blocks = []
+    blocks: list[Block] = []
 
     if pm.get("corpus_count") != cm.get("corpus_count"):
         blocks.append(
@@ -106,7 +146,7 @@ def build_blocks(previous, current):
             )
         )
 
-    settings = [
+    settings: list[tuple[str, object, object]] = [
         ("prompt SHA", pm.get("prompt_sha256"), cm.get("prompt_sha256")),
         ("corpus SHA", pm.get("corpus_sha256"), cm.get("corpus_sha256")),
         ("corpus tests", pm.get("corpus_count"), cm.get("corpus_count")),
@@ -227,7 +267,7 @@ def build_blocks(previous, current):
     return blocks
 
 
-def _text_table(headers, rows):
+def _text_table(headers: list[str], rows: list[list[str]]) -> list[str]:
     cells = [headers] + (rows or [["-"] * len(headers)])
     widths = [max(len(row[i]) for row in cells) for i in range(len(headers))]
     lines = ["  ".join(h.ljust(widths[i]) for i, h in enumerate(headers))]
@@ -236,7 +276,7 @@ def _text_table(headers, rows):
     return lines
 
 
-def render_text(blocks):
+def render_text(blocks: list[Block]) -> str:
     """Render diff blocks as plain text."""
     lines = ["Baseline semantic diff (base -> working)", ""]
     for block in blocks:
@@ -251,7 +291,7 @@ def render_text(blocks):
     return "\n".join(lines).rstrip() + "\n"
 
 
-def render_markdown(blocks):
+def render_markdown(blocks: list[Block]) -> str:
     """Render diff blocks as Markdown."""
     lines = ["### Baseline semantic diff (base → working)", ""]
     for block in blocks:
@@ -272,13 +312,13 @@ def render_markdown(blocks):
     return "\n".join(lines).rstrip() + "\n"
 
 
-def render_diff(previous, current, fmt="text"):
+def render_diff(previous: Baseline, current: Baseline, fmt: str = "text") -> str:
     """Render a semantic diff between two baselines as ``text`` or ``markdown``."""
     blocks = build_blocks(previous, current)
     return render_markdown(blocks) if fmt == "markdown" else render_text(blocks)
 
 
-def load_git_baseline(*, path: Path, ref: str) -> dict:
+def load_git_baseline(*, path: Path, ref: str) -> Baseline:
     """Load the baseline at ``path`` as committed at git ``ref``.
 
     Raises:
@@ -291,7 +331,7 @@ def load_git_baseline(*, path: Path, ref: str) -> dict:
     )
     if result.returncode != 0:
         raise SystemExit(result.stderr.strip() or f"no baseline at {ref}")
-    return json.loads(result.stdout)
+    return cast(Baseline, json.loads(result.stdout))
 
 
 def main() -> None:
@@ -304,7 +344,7 @@ def main() -> None:
     parser.add_argument("--format", choices=["text", "markdown"], default="text")
     args = parser.parse_args()
     previous = load_git_baseline(path=args.baseline.resolve(), ref=args.base_ref)
-    current = json.loads(args.baseline.read_text())
+    current = cast(Baseline, json.loads(args.baseline.read_text()))
     print(render_diff(previous, current, args.format), end="")
 
 

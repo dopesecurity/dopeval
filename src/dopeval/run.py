@@ -8,7 +8,7 @@ from collections.abc import Callable
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from dataclasses import dataclass
 from statistics import fmean
-from typing import Any, Literal, TypeVar
+from typing import Any, Literal, TypeVar, cast
 
 from dopeval.context import (
     DeferredMetric,
@@ -91,7 +91,7 @@ def _test_fingerprint(
 
 
 def _replay_executions(
-    *, tests: tuple[TestDefinition, ...], artifact: dict[str, Any]
+    *, tests: tuple[TestDefinition[None], ...], artifact: dict[str, Any]
 ) -> dict[str, ExecutionRecord]:
     records = artifact.get("tests")
     if not isinstance(records, dict):
@@ -117,7 +117,7 @@ def _replay_executions(
 
 def _drain_batch_queues(
     *,
-    queues: dict[BatchMetricDefinition, list[DeferredMetric]],
+    queues: dict[BatchMetricDefinition[..., Any, Any], list[DeferredMetric]],
     observations: ObservationRun,
     monotonic: Callable[[], float],
 ) -> dict[str, float]:
@@ -149,7 +149,7 @@ def _drain_batch_queues(
 
 def run_tests(
     *,
-    tests: tuple[TestDefinition, ...],
+    tests: tuple[TestDefinition[None], ...],
     environment: RunEnvironment = RunEnvironment(),
     prompt_sha256: str | None = None,
     replay_artifact: dict[str, Any] | None = None,
@@ -171,11 +171,11 @@ def run_tests(
         if replay_artifact is not None
         else {}
     )
-    queues: dict[BatchMetricDefinition, list[DeferredMetric]] = {}
+    queues: dict[BatchMetricDefinition[..., Any, Any], list[DeferredMetric]] = {}
     observations: ObservationRun = {}
-    executions = {}
-    measurements = {}
-    definitions = {}
+    executions: dict[str, ExecutionRecord] = {}
+    measurements: dict[str, tuple[MeasurementCall, ...]] = {}
+    definitions: dict[str, object] = {}
     test_phase_started = monotonic()
     for test in tests:
         if on_test_start is not None:
@@ -267,7 +267,7 @@ def _aggregate_metric_observations(
         for observation in observations
         if observation.status is ObservationStatus.MEASURED
     ]
-    outcomes = [observation.passed for observation in measured]
+    outcomes = [cast(bool, observation.passed) for observation in measured]
     pass_count = sum(outcomes)
     measured_count = len(measured)
     stable = len(set(outcomes)) == 1 if outcomes else None
@@ -285,7 +285,9 @@ def _aggregate_metric_observations(
     }
     if metric.value_type is MetricValueType.SCORE:
         aggregate["mean_score"] = (
-            fmean(observation.score for observation in measured) if measured else None
+            fmean(cast(float, observation.score) for observation in measured)
+            if measured
+            else None
         )
     return aggregate
 
@@ -348,8 +350,10 @@ def aggregate_runs(runs: list[ObservationRun]) -> dict[str, Any]:
         ValueError: If a test reports the same metric twice in one run, an
             observation has errored, or a boolean test has no majority outcome.
     """
-    observations_by_test = {}
-    observations_by_metric = {}
+    observations_by_test: dict[
+        str, dict[MetricDefinition, list[MetricObservation]]
+    ] = {}
+    observations_by_metric: dict[MetricDefinition, list[MetricObservation]] = {}
     for run in runs:
         for test_id, observations in run.items():
             seen_metrics = set()
@@ -367,7 +371,7 @@ def aggregate_runs(runs: list[ObservationRun]) -> dict[str, Any]:
                     observation
                 )
 
-    buckets = Counter()
+    buckets: Counter[str] = Counter()
     tests = {}
     for test_id, test_observations_by_metric in observations_by_test.items():
         metrics = {}

@@ -3,6 +3,7 @@
 import hashlib
 import json
 import subprocess
+from collections.abc import Mapping
 from pathlib import Path
 from statistics import fmean
 from typing import Any
@@ -12,7 +13,7 @@ from dopeval.run import EvaluationRun, aggregate_runs, shared_run_environment
 from dopeval.suites import RunEnvironment
 
 
-def _json_sha256(value) -> str:
+def _json_sha256(value: object) -> str:
     return hashlib.sha256(
         json.dumps(value, sort_keys=True, separators=(",", ":")).encode()
     ).hexdigest()
@@ -46,7 +47,7 @@ def compute_meta(
     runs: int,
     source: str,
     environment: RunEnvironment,
-) -> dict:
+) -> dict[str, object]:
     """Build the environment metadata recorded with a baseline.
 
     Fingerprints the suite's fingerprint material (as ``prompt_sha256``) and
@@ -67,7 +68,7 @@ def compute_meta(
     }
 
 
-def baseline_bucket(evidence: dict) -> str:
+def baseline_bucket(evidence: Mapping[str, object]) -> str:
     """Classify test/metric evidence as stable_pass, stable_fail or flaky."""
     if not evidence["stable"]:
         return "flaky"
@@ -76,10 +77,10 @@ def baseline_bucket(evidence: dict) -> str:
 
 def baseline_aggregation(
     *,
-    baseline: dict,
+    baseline: dict[str, Any],
     test_ids: list[str],
     metrics: tuple[MetricDefinition, ...],
-) -> dict:
+) -> dict[str, Any]:
     """Project a stored baseline onto ``test_ids`` in the shape gates expect.
 
     Raises:
@@ -90,8 +91,8 @@ def baseline_aggregation(
         raise ValueError(f"baseline is missing tests: {missing}")
 
     metrics_by_name = {metric.name: metric for metric in metrics}
-    values_by_metric = {}
-    tests = {}
+    values_by_metric: dict[MetricDefinition, list[float]] = {}
+    tests: dict[str, dict[str, dict[str, dict[str, object]]]] = {}
     for test_id in test_ids:
         test_metrics = {}
         for metric_name, evidence in baseline["tests"][test_id].items():
@@ -115,7 +116,7 @@ def baseline_aggregation(
             values_by_metric.setdefault(metric, []).append(value)
         tests[test_id] = {"metrics": test_metrics}
 
-    metric_aggregates = {}
+    metric_aggregates: dict[str, dict[str, float]] = {}
     for metric, values in values_by_metric.items():
         value_name = (
             "pass_rate"
@@ -126,7 +127,9 @@ def baseline_aggregation(
     return {"tests": tests, "metrics": metric_aggregates}
 
 
-def build_baseline(*, aggregation: dict, meta: dict) -> dict:
+def build_baseline(
+    *, aggregation: dict[str, Any], meta: dict[str, object]
+) -> dict[str, Any]:
     """Build baseline evidence from an aggregation of repeated runs.
 
     For every measured test/metric pair, records whether the outcome was stable
@@ -159,7 +162,7 @@ def build_baseline(*, aggregation: dict, meta: dict) -> dict:
     return {"meta": meta, "tests": tests}
 
 
-def write_baseline(baseline: dict, path) -> None:
+def write_baseline(baseline: dict[str, Any], path: str | Path) -> None:
     """Write a baseline as JSON, atomically replacing any file at ``path``."""
     path = Path(path)
     temporary = path.with_suffix(f"{path.suffix}.tmp")
@@ -167,7 +170,9 @@ def write_baseline(baseline: dict, path) -> None:
     temporary.replace(path)
 
 
-def validate_environment(baseline: dict, meta: dict) -> list:
+def validate_environment(
+    baseline: dict[str, Any], meta: Mapping[str, object]
+) -> list[str]:
     """Return the metadata fields that differ between a baseline and now.
 
     A non-empty result is drift: the baseline may no longer describe the system

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar, Token
 from dataclasses import dataclass, field
@@ -74,7 +75,9 @@ def reset_context(token: Token[EvaluationContext | None]) -> None:
 
 
 @contextmanager
-def evaluation_context(context: EvaluationContext):
+def evaluation_context(
+    context: EvaluationContext,
+) -> Iterator[EvaluationContext]:
     """Install an evaluation context and always restore the previous state."""
 
     token = set_context(context)

@@ -8,6 +8,7 @@ from typing import (
     Generic,
     TypeAlias,
     TypeVar,
+    cast,
 )
 
 if TYPE_CHECKING:
@@ -145,7 +146,7 @@ def _measured(
     return MetricObservation(
         metric=definition,
         status=ObservationStatus.MEASURED,
-        passed=value >= threshold,
+        passed=value >= cast(float, threshold),
         score=float(value),
         threshold=threshold,
         reason=reason,

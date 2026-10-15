@@ -14,7 +14,7 @@ from datetime import datetime, timezone
 from enum import Enum
 from functools import partial
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from dopeval.artifacts import load_artifacts, write_artifact
 from dopeval.baseline import (
@@ -26,7 +26,8 @@ from dopeval.baseline import (
     validate_environment,
     write_baseline,
 )
-from dopeval.baseline_diff import render_diff
+from dopeval.baseline_diff import Baseline, render_diff
+from dopeval.definitions import TestDefinition
 from dopeval.gates import evaluate_gates, evaluate_new_tests, render_gate_report
 from dopeval.metrics import MetricDefinition, ObservationRun, ObservationStatus
 from dopeval.run import (
@@ -122,7 +123,9 @@ def _metric_definitions(runs: list[EvaluationRun]) -> tuple[MetricDefinition, ..
     return tuple(definitions.values())
 
 
-def _selected_tests(*, suite: LoadedSuite, flow: Flow) -> tuple:
+def _selected_tests(
+    *, suite: LoadedSuite, flow: Flow
+) -> tuple[TestDefinition[None], ...]:
     return select_tests(suite=suite.definition, split=FLOW_POLICIES[flow].split)
 
 
@@ -474,7 +477,7 @@ def gate_runs(
         projected_baseline,
         {metric.name for metric in known_metrics if metric.gates},
     )
-    known = (
+    known: dict[str, Any] = (
         evaluate_gates(
             aggregation=aggregate_runs(known_runs),
             metrics=known_metrics,
@@ -503,7 +506,7 @@ def gate_runs(
 
 
 def _gate_test_ids(*, suite: LoadedSuite, flow: Flow) -> list[str]:
-    split = FLOW_POLICIES[flow].split
+    split = cast(Split, FLOW_POLICIES[flow].split)
     split_ids = [test.id for test in select_tests(suite=suite.definition, split=split)]
     if not split_ids:
         raise SystemExit(f"the {split.value} split has no tests")
@@ -513,7 +516,7 @@ def _gate_test_ids(*, suite: LoadedSuite, flow: Flow) -> list[str]:
 def _check_baseline_measures_gated_metrics(
     *,
     suite: LoadedSuite,
-    baseline: dict,
+    baseline: dict[str, Any],
     runs: list[EvaluationRun],
     test_ids: list[str],
     metrics: tuple[MetricDefinition, ...],
@@ -618,7 +621,7 @@ def run_gated_flow(
     )
     fingerprint_verified = _verify_run_hashes(
         runs=evaluation_runs,
-        prompt_sha256=meta["prompt_sha256"],
+        prompt_sha256=cast(str, meta["prompt_sha256"]),
         test_fingerprints=evaluation_runs[0].test_fingerprints or {},
     )
     if not fingerprint_verified:
@@ -662,7 +665,7 @@ def run_gated_flow(
     )
     print(f"wrote {path}")
     print(f"overall time: {_duration_text(command_duration)}")
-    return result["ok"]
+    return cast(bool, result["ok"])
 
 
 def run_baseline_flow(
@@ -731,7 +734,7 @@ def run_baseline_flow(
     if suite.baseline_path.exists():
         committed = json.loads(suite.baseline_path.read_text())
         print("\n=== changes from the committed baseline ===")
-        print(render_diff(committed, candidate), end="")
+        print(render_diff(cast(Baseline, committed), cast(Baseline, candidate)), end="")
     print(f"\ncandidate baseline: {path}")
     copy_command = shlex.join(("cp", str(path), str(suite.baseline_path)))
     print(f"replace committed baseline after review: {copy_command}")

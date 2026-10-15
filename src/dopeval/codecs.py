@@ -4,9 +4,12 @@ import json
 from collections.abc import Mapping
 from dataclasses import asdict, is_dataclass
 from types import NoneType, UnionType
-from typing import Any, Protocol, TypeVar, Union, get_args, get_origin
+from typing import TYPE_CHECKING, Any, Protocol, TypeVar, Union, cast, get_args, get_origin
 
 from pydantic import BaseModel, TypeAdapter
+
+if TYPE_CHECKING:
+    from _typeshed import DataclassInstance
 
 Result = TypeVar("Result")
 
@@ -64,7 +67,7 @@ class DataclassResultCodec:
     def encode(self, value: Any) -> Any:
         if type(value) is not self._result_type or not is_dataclass(value):
             raise TypeError(f"expected {self._result_type.__name__} result")
-        encoded = _json_copy(asdict(value))
+        encoded = _json_copy(asdict(cast("DataclassInstance", value)))
         if self.decode(encoded) != value:
             raise TypeError(
                 f"{self._result_type.__name__} cannot be reconstructed from its "
@@ -99,7 +102,9 @@ class PydanticResultCodec:
         return self._result_type.model_validate(value)
 
 
-def codec_for(annotation: Any, codec: ResultCodec[Any] | None) -> ResultCodec[Any]:
+def codec_for(
+    annotation: Any, codec: ResultCodec[Result] | None
+) -> ResultCodec[Result]:
     """Resolve an explicit or built-in codec for an execution return annotation."""
 
     if codec is not None:
@@ -109,11 +114,11 @@ def codec_for(annotation: Any, codec: ResultCodec[Any] | None) -> ResultCodec[An
             raise TypeError("execution codec must define encode() and decode()")
         return codec
     if _json_annotation(annotation):
-        return JsonResultCodec(annotation)
+        return cast(ResultCodec[Result], JsonResultCodec(annotation))
     if isinstance(annotation, type) and is_dataclass(annotation):
-        return DataclassResultCodec(annotation)
+        return cast(ResultCodec[Result], DataclassResultCodec(annotation))
     if isinstance(annotation, type) and issubclass(annotation, BaseModel):
-        return PydanticResultCodec(annotation)
+        return cast(ResultCodec[Result], PydanticResultCodec(annotation))
     raise TypeError(
         "execution return annotation is unsupported; provide an explicit codec"
     )

@@ -3,34 +3,49 @@
 import json
 from collections import Counter
 from pathlib import Path
-from typing import Any
+from typing import NotRequired, Protocol, TypedDict, cast
 
+from dopeval.definitions import TestDefinition
 from dopeval.suites import LoadedSuite, SuiteDefinition
 
 
-def load_baseline(path: Path) -> dict[str, Any]:
+_BaselineTests = dict[str, dict[str, dict[str, object]]]
+
+
+class _InventoryBaseline(TypedDict):
+    tests: NotRequired[_BaselineTests]
+
+
+class _QualifiedTest(Protocol):
+    __module__: str
+    __qualname__: str
+
+
+def load_baseline(path: Path) -> _InventoryBaseline:
     """Load the baseline used as evidence by an inventory report."""
 
-    return json.loads(path.read_text())
+    return cast(_InventoryBaseline, json.loads(path.read_text()))
 
 
 def _split_metrics(
-    tests: tuple, baseline_tests: dict[str, dict[str, Any]]
+    tests: tuple[TestDefinition[None], ...],
+    baseline_tests: _BaselineTests,
 ) -> Counter[str]:
     return Counter(
         metric for test in tests for metric in baseline_tests.get(test.id, {})
     )
 
 
-def _source(test) -> str:
-    return f"{test.__module__}:{test.__qualname__}"
+def _source(test: TestDefinition[None]) -> str:
+    qualified = cast(_QualifiedTest, test)
+    return f"{qualified.__module__}:{qualified.__qualname__}"
 
 
 def render_inventory(
     *,
     suite_name: str,
     suite: SuiteDefinition,
-    baseline: dict[str, Any] | None,
+    baseline: _InventoryBaseline | None,
     tests: bool,
 ) -> str:
     """Render manifest membership and baseline-observed metric topology.
@@ -48,7 +63,10 @@ def render_inventory(
     active_ids = {test.id for test in active}
     manifest_ids = active_ids | {test.id for test in suite.splits.inactive}
     baseline_exists = baseline is not None
-    baseline_tests = baseline.get("tests", {}) if baseline_exists else {}
+    if baseline is None:
+        baseline_tests: _BaselineTests = {}
+    else:
+        baseline_tests = baseline.get("tests", {})
     baseline_ids = set(baseline_tests)
     missing_evidence = sorted(active_ids - baseline_ids)
     absent_from_manifest = sorted(baseline_ids - manifest_ids)

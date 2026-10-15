@@ -9,9 +9,11 @@ from typing import (
     Generic,
     ParamSpec,
     TypeVar,
+    cast,
     get_args,
     get_origin,
     get_type_hints,
+    overload,
 )
 
 from dopeval.codecs import ResultCodec, canonical_arguments, codec_for
@@ -87,7 +89,7 @@ class TestDefinition(Generic[Result]):
         returned = self.function()
         if returned is not None:
             raise TypeError(f"test {self.id!r} must return None")
-        return returned
+        return cast(Result, returned)
 
 
 class ExecutionDefinition(Generic[Parameters, Result]):
@@ -181,7 +183,9 @@ class MetricDefinition(Generic[Parameters, OutcomeValue]):
         value_type: MetricValueType,
     ):
         self.id = _persisted_id(function, id)
-        self.function = function
+        self.function: Callable[
+            Parameters, OutcomeValue | Outcome[OutcomeValue]
+        ] = function
         self.threshold = threshold
         self.definition = ObservationMetricDefinition(
             name=self.id, value_type=value_type, gates=gates
@@ -233,15 +237,25 @@ class BatchMetricDefinition(Generic[Parameters, Request, OutcomeValue]):
         self,
         function: Callable[Parameters, Request],
         *,
-        evaluate: Callable[[list[Request]], list[OutcomeValue | Outcome[OutcomeValue]]],
+        evaluate: Callable[
+            [list[Request]],
+            list[OutcomeValue]
+            | list[Outcome[OutcomeValue]]
+            | list[OutcomeValue | Outcome[OutcomeValue]],
+        ],
         id: str | None,
         gates: tuple[Any, ...],
         threshold: float | None,
         value_type: MetricValueType,
     ):
         self.id = _persisted_id(function, id)
-        self.function = function
-        self.evaluate = evaluate
+        self.function: Callable[Parameters, Request] = function
+        self.evaluate: Callable[
+            [list[Request]],
+            list[OutcomeValue]
+            | list[Outcome[OutcomeValue]]
+            | list[OutcomeValue | Outcome[OutcomeValue]],
+        ] = evaluate
         self.threshold = threshold
         self.definition = ObservationMetricDefinition(
             name=self.id, value_type=value_type, gates=gates
@@ -287,6 +301,18 @@ class BatchMetricDefinition(Generic[Parameters, Request, OutcomeValue]):
         return None
 
 
+@overload
+def test(
+    function: Callable[[], Result], *, id: str | None = None
+) -> TestDefinition[Result]: ...
+
+
+@overload
+def test(
+    function: None = None, *, id: str | None = None
+) -> Callable[[Callable[[], Result]], TestDefinition[Result]]: ...
+
+
 def test(
     function: Callable[[], Result] | None = None, *, id: str | None = None
 ) -> TestDefinition[Result] | Callable[[Callable[[], Result]], TestDefinition[Result]]:
@@ -296,6 +322,26 @@ def test(
         return TestDefinition(candidate, id=id)
 
     return decorate(function) if function is not None else decorate
+
+
+@overload
+def execution(
+    function: Callable[Parameters, Result],
+    *,
+    id: str | None = None,
+    codec: ResultCodec[Result] | None = None,
+) -> ExecutionDefinition[Parameters, Result]: ...
+
+
+@overload
+def execution(
+    function: None = None,
+    *,
+    id: str | None = None,
+    codec: ResultCodec[Result] | None = None,
+) -> Callable[
+    [Callable[Parameters, Result]], ExecutionDefinition[Parameters, Result]
+]: ...
 
 
 def execution(
@@ -376,12 +422,15 @@ def metric(
     gates: tuple[Any, ...] = (),
     id: str | None = None,
     threshold: float | None = None,
-) -> Callable[[Callable[Parameters, Any]], MetricDefinition[Parameters, Any]]:
+) -> Callable[
+    [Callable[Parameters, OutcomeValue | Outcome[OutcomeValue]]],
+    MetricDefinition[Parameters, OutcomeValue],
+]:
     """Decorate a directly callable ordinary metric."""
 
     def decorate(
-        function: Callable[Parameters, Any]
-    ) -> MetricDefinition[Parameters, Any]:
+        function: Callable[Parameters, OutcomeValue | Outcome[OutcomeValue]],
+    ) -> MetricDefinition[Parameters, OutcomeValue]:
         _metric_signature(function, "metric")
         value_type = _metric_value_type(_return_annotation(function), function)
         _validate_threshold(function, value_type, threshold)
@@ -399,12 +448,18 @@ def metric(
 
 def batch_metric(
     *,
-    evaluate: Callable[[list[Request]], list[Any]],
+    evaluate: Callable[
+        [list[Request]],
+        list[OutcomeValue]
+        | list[Outcome[OutcomeValue]]
+        | list[OutcomeValue | Outcome[OutcomeValue]],
+    ],
     gates: tuple[Any, ...] = (),
     id: str | None = None,
     threshold: float | None = None,
 ) -> Callable[
-    [Callable[Parameters, Request]], BatchMetricDefinition[Parameters, Request, Any]
+    [Callable[Parameters, Request]],
+    BatchMetricDefinition[Parameters, Request, OutcomeValue],
 ]:
     """Decorate a directly callable builder for one deferred batch metric."""
 
@@ -426,7 +481,7 @@ def batch_metric(
 
     def decorate(
         function: Callable[Parameters, Request],
-    ) -> BatchMetricDefinition[Parameters, Request, Any]:
+    ) -> BatchMetricDefinition[Parameters, Request, OutcomeValue]:
         _metric_signature(function, "batch metric")
         if _return_annotation(function) is None:
             raise TypeError(
