@@ -5,6 +5,7 @@ import dopeval
 import pytest
 from dopeval.artifacts import load_artifacts, write_artifact
 from dopeval.run import (
+    RunTiming,
     build_run_artifact,
     evaluation_run_from_artifact,
     run_tests,
@@ -67,15 +68,27 @@ def test_imperative_artifact_round_trip_uses_test_centred_schema():
     def france() -> None:
         exact(lookup(country="France"), expected="Paris")
 
-    run = run_tests(tests=(france,), prompt_sha256="prompt")
+    timing = RunTiming(
+        mode="live",
+        total_duration_seconds=1.5,
+        test_phase_duration_seconds=0.5,
+        batch_metric_durations_seconds={"judge:exact": 0.75},
+    )
+    run = replace(
+        run_tests(tests=(france,), prompt_sha256="prompt"), timing=timing
+    )
     artifact = build_run_artifact(
         label="eval-1",
         started_at="2026-10-11T00:00:00Z",
         run=run,
     )
 
-    assert artifact["timing"]["mode"] == "live"
-    assert artifact["timing"]["total_duration_seconds"] >= 0
+    assert artifact["timing"] == {
+        "mode": "live",
+        "total_duration_seconds": 1.5,
+        "test_phase_duration_seconds": 0.5,
+        "batch_metric_durations_seconds": {"judge:exact": 0.75},
+    }
     assert "observations" not in artifact
     assert artifact["tests"]["france"]["execution"] == {
         "name": "lookup",
@@ -85,10 +98,19 @@ def test_imperative_artifact_round_trip_uses_test_centred_schema():
     assert artifact["tests"]["france"]["measurements"] == [
         {"metric": "exact", "arguments": {"expected": "Paris"}}
     ]
+    serialized = json.loads(json.dumps(artifact))
     restored = evaluation_run_from_artifact(
-        artifact=artifact, metrics=(exact.definition,)
+        artifact=serialized, metrics=(exact.definition,)
     )
     assert restored == run
+    assert (
+        build_run_artifact(
+            label="eval-1",
+            started_at="2026-10-11T00:00:00Z",
+            run=restored,
+        )
+        == serialized
+    )
 
 
 def test_imperative_artifact_without_timing_remains_backward_compatible():

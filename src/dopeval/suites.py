@@ -14,6 +14,8 @@ from typing import Any, cast
 
 from dopeval.definitions import TestDefinition
 
+__all__ = ("RunEnvironment",)
+
 _SUITE_MODULE = "suite.py"
 
 

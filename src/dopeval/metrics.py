@@ -14,6 +14,8 @@ from typing import (
 if TYPE_CHECKING:
     from dopeval.gates import Gate
 
+__all__ = ("Outcome",)
+
 _METRIC_PARAMETERS = ("test", "result")
 _RETURNS = "bool, float, Outcome[bool] or Outcome[float]"
 OutcomeValue = TypeVar("OutcomeValue", bool, float)

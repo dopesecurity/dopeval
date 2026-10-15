@@ -4,6 +4,8 @@ from typing import Any, TypeAlias, cast
 
 from dopeval.metrics import MetricDefinition, MetricValueType
 
+__all__ = ("BaselineFloor", "GateScope", "RegressionLimit", "Threshold")
+
 _GATE_EPSILON = 1e-12
 
 

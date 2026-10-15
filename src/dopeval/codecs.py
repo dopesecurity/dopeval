@@ -11,6 +11,8 @@ from pydantic import BaseModel, TypeAdapter
 if TYPE_CHECKING:
     from _typeshed import DataclassInstance
 
+__all__ = ("ResultCodec",)
+
 Result = TypeVar("Result")
 
 
