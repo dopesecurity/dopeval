@@ -63,7 +63,16 @@ def test_source_distribution_contains_project_sources_and_current_root_files(
     _, source = built_distributions
     expected = set().union(
         *(_repository_files(directory) for directory in ("docs", "example", "src", "tests")),
-        {".gitignore", "LICENSE", "README.md", "pyproject.toml", "uv.lock", "PKG-INFO"},
+        {
+            ".gitignore",
+            "CONTRIBUTING.md",
+            "LICENSE",
+            "README.md",
+            "SECURITY.md",
+            "pyproject.toml",
+            "uv.lock",
+            "PKG-INFO",
+        },
     )
 
     with tarfile.open(source) as archive:

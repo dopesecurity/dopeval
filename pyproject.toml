@@ -41,8 +41,10 @@ exclude = ["**/__pycache__/**", "**/*.pyc"]
 [tool.hatch.build.targets.sdist]
 include = [
     "/.gitignore",
+    "/CONTRIBUTING.md",
     "/LICENSE",
     "/README.md",
+    "/SECURITY.md",
     "/docs",
     "/example",
     "/pyproject.toml",

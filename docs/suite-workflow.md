@@ -6,7 +6,14 @@ check, reviewing a new baseline, and replaying recorded executions.
 
 To create or restructure a suite, see [Author a dopeval suite](suite-authoring.md).
 For detailed API and command documentation, see the
-[dopeval reference](dopeval-reference.md).
+[dopeval reference](dopeval-reference.md). To add an optional DeepEval judge, see
+[Use DeepEval with dopeval](deepeval.md).
+
+Install dopeval in the project that owns the suite:
+
+```bash
+uv add --dev dopeval
+```
 
 Run commands from inside the suite directory and use `.` as its path. You can
 instead pass the directory's relative or absolute path from elsewhere.
@@ -16,8 +23,8 @@ instead pass the directory's relative or absolute path from elsewhere.
 Start by checking the suite before you run it:
 
 ```bash
-python -m dopeval . inspect
-python -m dopeval . inspect --tests
+uv run dopeval . inspect
+uv run dopeval . inspect --tests
 ```
 
 The report shows current eval, holdout, and inactive membership together with
@@ -34,7 +41,7 @@ from arbitrary Python test functions.
 Run the eval corpus while developing your change:
 
 ```bash
-python -m dopeval . eval --label iteration-1
+uv run dopeval . eval --label iteration-1
 ```
 
 Eval always runs the complete eval corpus, once by default, and gates its
@@ -58,7 +65,7 @@ After iteration is complete, run the holdout corpus as the independent final
 check:
 
 ```bash
-python -m dopeval . holdout
+uv run dopeval . holdout
 ```
 
 Holdout repeats the corpus three times by default. Keep it separate from eval
@@ -73,7 +80,7 @@ holdout test. The baseline flow runs eval first and then holdout, five times by
 default:
 
 ```bash
-python -m dopeval . baseline --label accepted-change
+uv run dopeval . baseline --label accepted-change
 ```
 
 Repeated runs classify evidence as a stable pass, stable failure, or flaky
@@ -111,7 +118,7 @@ Use it when metrics or expectations change and the recorded results remain
 compatible:
 
 ```bash
-python -m dopeval . baseline \
+uv run dopeval . baseline \
   --from-artifacts '<runs-directory>/<suite-name>/<session>/baseline-*.json' \
   --label remeasured
 ```
@@ -133,9 +140,9 @@ From the standalone dopeval project, the checked-in example suite exercises
 `inspect` and both gates without external services:
 
 ```bash
-uv run python -m dopeval example inspect --tests
-uv run python -m dopeval example eval
-uv run python -m dopeval example holdout
+uv run dopeval example inspect --tests
+uv run dopeval example eval
+uv run dopeval example holdout
 ```
 
-Use `uv run --group dev pytest` for the complete local framework test suite.
+Use `uv run pytest -q` for the complete local framework test suite.

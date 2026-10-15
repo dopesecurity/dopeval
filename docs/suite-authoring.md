@@ -6,9 +6,17 @@ parts of its response that matter, such as correctness, tool use, or response
 quality.
 
 This guide walks you through building a suite from the included offline example.
+Install dopeval in the project that owns the suite so its application and evaluator
+dependencies share one environment:
+
+```bash
+uv add --dev dopeval
+```
+
 If you already have a suite and want to evaluate a change, see
 [Run a dopeval suite](suite-workflow.md). For detailed API and command
-documentation, see the [dopeval reference](dopeval-reference.md).
+documentation, see the [dopeval reference](dopeval-reference.md). For an optional
+LLM-as-a-judge metric, see [Use DeepEval with dopeval](deepeval.md).
 
 ## Start from the complete example
 
@@ -238,7 +246,7 @@ From inside the new suite directory, run every eval and holdout test to create
 a candidate and review its semantic diff:
 
 ```bash
-python -m dopeval . baseline
+uv run dopeval . baseline
 ```
 
 The baseline command writes candidate evidence separately, prints its path, and
@@ -247,7 +255,7 @@ command; dopeval never changes the committed baseline itself. Then inspect the
 accepted evidence:
 
 ```bash
-python -m dopeval . inspect --tests
+uv run dopeval . inspect --tests
 ```
 
 Commit the manually replaced `baseline.json` with the suite so its Git diff

@@ -6,10 +6,18 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 DOCS_ROOT = PROJECT_ROOT / "docs"
 README = PROJECT_ROOT / "README.md"
 DOC_NAMES = {
+    "deepeval.md",
+    "dopeval-reference.md",
     "suite-authoring.md",
     "suite-workflow.md",
-    "dopeval-reference.md",
 }
+ROOT_DOCUMENTS = (
+    PROJECT_ROOT / "AGENTS.md",
+    PROJECT_ROOT / "CONTRIBUTING.md",
+    PROJECT_ROOT / "PATTERNS.md",
+    README,
+    PROJECT_ROOT / "SECURITY.md",
+)
 WORKFLOW_FORBIDDEN_TERMS = (
     "AWS",
     "seeded tenant",
@@ -41,7 +49,7 @@ def documentation_text() -> str:
     return "\n".join((DOCS_ROOT / name).read_text() for name in sorted(DOC_NAMES))
 
 
-def test_evaluation_documentation_is_split_between_three_peer_guides():
+def test_readme_routes_consumers_to_standalone_guides():
     assert {path.name for path in DOCS_ROOT.glob("*.md")} == DOC_NAMES
 
     readme = compact(README.read_text())
@@ -49,10 +57,21 @@ def test_evaluation_documentation_is_split_between_three_peer_guides():
         "docs/suite-authoring.md": "build or materially change a suite",
         "docs/suite-workflow.md": "evaluate a change",
         "docs/dopeval-reference.md": "commands, APIs, gates",
+        "docs/deepeval.md": "add an optional LLM judge",
     }
     for name, goal in routes.items():
         assert name in readme
         assert re.search(rf"\]\({re.escape(name)}\) — {goal}", readme)
+
+    for contract in (
+        "uv add --dev dopeval",
+        "uv run dopeval suites/my_suite inspect --tests",
+        "uv run dopeval suites/my_suite eval",
+        "known failure can still satisfy a baseline regression gate",
+        "from dopeval.codecs import ResultCodec",
+        "from dopeval.suites import RunEnvironment",
+    ):
+        assert contract in README.read_text()
 
 
 def test_guides_document_the_imperative_api_only():
@@ -132,9 +151,7 @@ def test_authoring_example_matches_the_example_suite():
     if ast.get_docstring(example, clean=False) is not None:
         example.body = example.body[1:]
 
-    assert ast.dump(documented, include_attributes=False) == ast.dump(
-        example, include_attributes=False
-    )
+    assert ast.dump(documented, include_attributes=False) == ast.dump(example, include_attributes=False)
 
 
 def test_suite_workflow_is_generic():
@@ -154,8 +171,53 @@ def test_suite_workflow_is_generic():
         assert topic in workflow.casefold()
 
 
+def test_deepeval_recipe_and_improvement_guardrails_are_complete():
+    guide = (DOCS_ROOT / "deepeval.md").read_text()
+    match = re.search(
+        r"Put this code.*?\n\n```python\n(.*?)\n```",
+        guide,
+        re.DOTALL,
+    )
+    assert match is not None
+    ast.parse(match.group(1))
+
+    for contract in (
+        "from deepeval import evaluate",
+        "from deepeval.metrics import GEval",
+        "SingleTurnParams",
+        ").test_results",
+        "result.metrics_data",
+        "Outcome(",
+        "@dopeval.batch_metric",
+        "https://deepeval.com/docs/evaluation-introduction",
+        "https://deepeval.com/docs/vibe-coding",
+        "https://deepeval.com/docs/prompt-optimization-introduction",
+        "must never change tests, metrics, gates, expectations, holdout membership",
+        "committed `baseline.json`",
+        "holdout runs only after candidate selection",
+        "manual, human-reviewed action",
+    ):
+        assert contract in guide
+
+    assert "deepeval" not in (PROJECT_ROOT / "pyproject.toml").read_text().casefold()
+    assert "does not depend on DeepEval or bundle an official DeepEval integration" in guide
+
+
+def test_public_documentation_has_no_private_repository_references():
+    public_text = "\n".join(
+        path.read_text() for path in (*ROOT_DOCUMENTS, *(DOCS_ROOT / name for name in sorted(DOC_NAMES)))
+    )
+    for forbidden in (
+        "analytics-service",
+        "scripts/agent_eval",
+        "/Users/",
+    ):
+        assert forbidden not in public_text
+
+
 def test_relative_documentation_links_exist():
-    for document in (README, *(DOCS_ROOT / name for name in DOC_NAMES)):
+    documents = (*ROOT_DOCUMENTS, *(DOCS_ROOT / name for name in sorted(DOC_NAMES)))
+    for document in documents:
         for target in re.findall(r"\[[^]]*\]\(([^)]+)\)", document.read_text()):
             if "://" in target or target.startswith("#"):
                 continue

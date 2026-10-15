@@ -8,19 +8,28 @@ or regressions.
 This page documents the framework's commands, authoring API, gates, artifacts,
 and runtime behaviour. For a guided introduction, see
 [Author a dopeval suite](suite-authoring.md). For the day-to-day evaluation
-process, see [Run a dopeval suite](suite-workflow.md).
+process, see [Run a dopeval suite](suite-workflow.md). For an optional LLM judge,
+see [Use DeepEval with dopeval](deepeval.md).
 
-Run commands from inside a suite with `.` or pass its directory path from any
-working directory.
+Install dopeval in the project that owns the suite, then run commands from inside
+a suite with `.` or pass its directory path from any working directory:
+
+```bash
+uv add --dev dopeval
+```
 
 ## Command reference
 
 ```bash
-python -m dopeval SUITE_DIRECTORY eval     [--runs N] [--label L] [--from-artifacts GLOB]
-python -m dopeval SUITE_DIRECTORY holdout  [--runs N] [--label L] [--from-artifacts GLOB]
-python -m dopeval SUITE_DIRECTORY baseline [--runs N] [--label L] [--from-artifacts GLOB]
-python -m dopeval SUITE_DIRECTORY inspect  [--tests]
+uv run dopeval SUITE_DIRECTORY eval     [--runs N] [--label L] [--from-artifacts GLOB]
+uv run dopeval SUITE_DIRECTORY holdout  [--runs N] [--label L] [--from-artifacts GLOB]
+uv run dopeval SUITE_DIRECTORY baseline [--runs N] [--label L] [--from-artifacts GLOB]
+uv run dopeval SUITE_DIRECTORY inspect  [--tests]
 ```
+
+`python -m dopeval` accepts the same arguments and returns the same status; the
+project-local console command is recommended because the suite can import its
+project's application and evaluator dependencies.
 
 | Command | Selection | Default runs | Result |
 | --- | --- | ---: | --- |
@@ -287,7 +296,7 @@ boolean metrics. A gated value with no observation fails.
 Remeasure current metrics without calling the system under test:
 
 ```bash
-python -m dopeval . baseline \
+uv run dopeval . baseline \
   --from-artifacts '<runs-directory>/<suite-name>/<session>/baseline-*.json'
 ```
 
