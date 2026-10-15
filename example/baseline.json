@@ -1,0 +1,113 @@
+{
+  "meta": {
+    "source": "example",
+    "runs": 5,
+    "judge": null,
+    "model": null,
+    "reasoning_effort": null,
+    "prompt_sha256": "04c3ed7310c84d4a797e4075d669d0a52157583d6346e0cb052f0831ada4c498",
+    "corpus_sha256": "69c198e12bff534742d7309f7fecf5f20a78c1237e04ef85d04965c647e169ab",
+    "corpus_count": 6,
+    "test_fingerprints": {
+      "france": "bb40f5428da8960ea45b0ed8b775df0bf49a6c55d13060630021553cca484cc3",
+      "japan": "2557ee771eed525bc602668dfed7ef70184cfa342061ce4c6d261a76939372c9",
+      "australia": "ad50d92d33d74aea533a3439f9714ac0a1dffb70d52a47d9314ecd92f15a5eaa",
+      "italy": "f8f589afe512fe2e74c35f68ab3f2d688c703130b038773c0e75253e0cd3863f",
+      "spain": "54d161e8496c117bb1b25931380f23d49d94e8dba4ccf40bbe4ebbef6c10ad4f",
+      "canada": "baa527d52c274f9bd7ce1ac325c24a619f9877f27320e9bab6cd76175e2a294e"
+    },
+    "eval_git_sha": "dd2c8fe7f33c528ad71287eae839b5998e02983c"
+  },
+  "tests": {
+    "france": {
+      "capital_city_matches": {
+        "stable": true,
+        "passed": true
+      },
+      "population_accuracy": {
+        "stable": true,
+        "passed": true,
+        "score": 1.0
+      },
+      "answer_is_complete": {
+        "stable": true,
+        "passed": true
+      }
+    },
+    "japan": {
+      "capital_city_matches": {
+        "stable": true,
+        "passed": true
+      },
+      "population_accuracy": {
+        "stable": true,
+        "passed": true,
+        "score": 1.0
+      },
+      "answer_is_complete": {
+        "stable": true,
+        "passed": true
+      }
+    },
+    "australia": {
+      "capital_city_matches": {
+        "stable": true,
+        "passed": true
+      },
+      "population_accuracy": {
+        "stable": true,
+        "passed": false,
+        "score": 0.0
+      },
+      "answer_is_complete": {
+        "stable": true,
+        "passed": false
+      }
+    },
+    "italy": {
+      "capital_city_matches": {
+        "stable": true,
+        "passed": true
+      },
+      "population_accuracy": {
+        "stable": true,
+        "passed": true,
+        "score": 1.0
+      },
+      "answer_is_complete": {
+        "stable": true,
+        "passed": true
+      }
+    },
+    "spain": {
+      "capital_city_matches": {
+        "stable": true,
+        "passed": true
+      },
+      "population_accuracy": {
+        "stable": true,
+        "passed": true,
+        "score": 1.0
+      },
+      "answer_is_complete": {
+        "stable": true,
+        "passed": true
+      }
+    },
+    "canada": {
+      "capital_city_matches": {
+        "stable": true,
+        "passed": true
+      },
+      "population_accuracy": {
+        "stable": true,
+        "passed": true,
+        "score": 1.0
+      },
+      "answer_is_complete": {
+        "stable": true,
+        "passed": true
+      }
+    }
+  }
+}

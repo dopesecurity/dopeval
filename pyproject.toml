@@ -1,0 +1,21 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "dopeval"
+version = "0.1.0"
+description = "Imperative evaluation framework for prompts and agents"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = ["pydantic>=2"]
+
+[dependency-groups]
+dev = ["pytest>=7.3.1"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120
+lint.select = ["F", "E", "W", "I001", "C"]
