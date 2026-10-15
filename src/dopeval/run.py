@@ -81,10 +81,7 @@ def _test_fingerprint(
     trace = {
         "test": test_id,
         "execution": {"name": execution.name, "arguments": execution.arguments},
-        "measurements": [
-            {"metric": call.metric, "arguments": call.arguments}
-            for call in measurements
-        ],
+        "measurements": [{"metric": call.metric, "arguments": call.arguments} for call in measurements],
     }
     encoded = json.dumps(trace, sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(encoded.encode()).hexdigest()
@@ -109,9 +106,7 @@ def _replay_executions(
                 result=execution["result"],
             )
         except (KeyError, TypeError) as error:
-            raise ValueError(
-                f"replay artifact has an invalid execution for test {test.id!r}"
-            ) from error
+            raise ValueError(f"replay artifact has an invalid execution for test {test.id!r}") from error
     return executions
 
 
@@ -131,17 +126,11 @@ def _drain_batch_queues(
             finally:
                 durations[metric.id] = monotonic() - started
             if not isinstance(outcomes, list) or len(outcomes) != len(deferred):
-                raise ValueError(
-                    f"batch metric {metric.id!r} must return {len(deferred)} "
-                    "outcomes, one per request"
-                )
+                raise ValueError(f"batch metric {metric.id!r} must return {len(deferred)} outcomes, one per request")
         except Exception as error:
             batch_observations = [_error(metric.definition, error)] * len(deferred)
         else:
-            batch_observations = [
-                _outcome(metric.definition, metric.threshold, outcome)
-                for outcome in outcomes
-            ]
+            batch_observations = [_outcome(metric.definition, metric.threshold, outcome) for outcome in outcomes]
         for item, observation in zip(deferred, batch_observations, strict=True):
             observations[item.test_id].append(observation)
     return durations
@@ -166,11 +155,7 @@ def run_tests(
     duplicates = sorted({test_id for test_id in ids if ids.count(test_id) > 1})
     if duplicates:
         raise ValueError(f"duplicate evaluation test ids: {duplicates}")
-    replay = (
-        _replay_executions(tests=tests, artifact=replay_artifact)
-        if replay_artifact is not None
-        else {}
-    )
+    replay = _replay_executions(tests=tests, artifact=replay_artifact) if replay_artifact is not None else {}
     queues: dict[BatchMetricDefinition[..., Any, Any], list[DeferredMetric]] = {}
     observations: ObservationRun = {}
     executions: dict[str, ExecutionRecord] = {}
@@ -253,30 +238,18 @@ def _aggregate_metric_observations(
         raise ValueError("observations must reference one metric")
     metric = metrics.pop()
 
-    errors = [
-        observation
-        for observation in observations
-        if observation.status is ObservationStatus.ERROR
-    ]
+    errors = [observation for observation in observations if observation.status is ObservationStatus.ERROR]
     if errors:
         reason = errors[0].reason or "no reason provided"
         raise ValueError(f"metric {metric.name!r} observation failed: {reason}")
 
-    measured = [
-        observation
-        for observation in observations
-        if observation.status is ObservationStatus.MEASURED
-    ]
+    measured = [observation for observation in observations if observation.status is ObservationStatus.MEASURED]
     outcomes = [cast(bool, observation.passed) for observation in measured]
     pass_count = sum(outcomes)
     measured_count = len(measured)
     stable = len(set(outcomes)) == 1 if outcomes else None
     aggregate = {
-        "aggregation": (
-            "boolean_summary"
-            if metric.value_type is MetricValueType.BOOLEAN
-            else "mean_score"
-        ),
+        "aggregation": ("boolean_summary" if metric.value_type is MetricValueType.BOOLEAN else "mean_score"),
         "pass_count": pass_count,
         "measured_count": measured_count,
         "pass_rate": pass_count / measured_count if measured_count else None,
@@ -285,9 +258,7 @@ def _aggregate_metric_observations(
     }
     if metric.value_type is MetricValueType.SCORE:
         aggregate["mean_score"] = (
-            fmean(cast(float, observation.score) for observation in measured)
-            if measured
-            else None
+            fmean(cast(float, observation.score) for observation in measured) if measured else None
         )
     return aggregate
 
@@ -315,10 +286,7 @@ def _aggregate_metric_across_tests(
         pass_count = aggregate["pass_count"]
         fail_count = aggregate["measured_count"] - pass_count
         if pass_count == fail_count:
-            raise ValueError(
-                f"test {test_id!r} metric {metric.name!r} has no majority; "
-                "use an odd number of runs"
-            )
+            raise ValueError(f"test {test_id!r} metric {metric.name!r} has no majority; use an odd number of runs")
         test_observations.append(
             MetricObservation(
                 metric=metric,
@@ -350,9 +318,7 @@ def aggregate_runs(runs: list[ObservationRun]) -> dict[str, Any]:
         ValueError: If a test reports the same metric twice in one run, an
             observation has errored, or a boolean test has no majority outcome.
     """
-    observations_by_test: dict[
-        str, dict[MetricDefinition, list[MetricObservation]]
-    ] = {}
+    observations_by_test: dict[str, dict[MetricDefinition, list[MetricObservation]]] = {}
     observations_by_metric: dict[MetricDefinition, list[MetricObservation]] = {}
     for run in runs:
         for test_id, observations in run.items():
@@ -360,16 +326,11 @@ def aggregate_runs(runs: list[ObservationRun]) -> dict[str, Any]:
             for observation in observations:
                 if observation.metric in seen_metrics:
                     raise ValueError(
-                        f"test {test_id!r} produced metric "
-                        f"{observation.metric.name!r} more than once in one run"
+                        f"test {test_id!r} produced metric {observation.metric.name!r} more than once in one run"
                     )
                 seen_metrics.add(observation.metric)
-                observations_by_test.setdefault(test_id, {}).setdefault(
-                    observation.metric, []
-                ).append(observation)
-                observations_by_metric.setdefault(observation.metric, []).append(
-                    observation
-                )
+                observations_by_test.setdefault(test_id, {}).setdefault(observation.metric, []).append(observation)
+                observations_by_metric.setdefault(observation.metric, []).append(observation)
 
     buckets: Counter[str] = Counter()
     tests = {}
@@ -412,12 +373,9 @@ def _serialize_test_runs(run: EvaluationRun) -> dict[str, dict[str, Any]]:
                 "result": run.executions[test_id].result,
             },
             "measurements": [
-                {"metric": call.metric, "arguments": call.arguments}
-                for call in run.measurements[test_id]
+                {"metric": call.metric, "arguments": call.arguments} for call in run.measurements[test_id]
             ],
-            "observations": serialize_observation_run(run={test_id: observations})[
-                test_id
-            ],
+            "observations": serialize_observation_run(run={test_id: observations})[test_id],
         }
         for test_id, observations in run.observations.items()
     }
@@ -448,10 +406,7 @@ def build_run_artifact(
     }
     collisions = standard_fields.intersection(details)
     if collisions:
-        raise ValueError(
-            f"artifact details override framework-owned fields: "
-            f"{', '.join(sorted(collisions))}"
-        )
+        raise ValueError(f"artifact details override framework-owned fields: {', '.join(sorted(collisions))}")
     if environment is not None and environment != run.environment:
         raise ValueError("artifact environment disagrees with imperative run")
     if prompt_sha256 is not None and prompt_sha256 != run.prompt_sha256:
@@ -486,12 +441,7 @@ def _serialize_run_timing(timing: RunTiming) -> dict[str, Any]:
 
 
 def _valid_duration(value: Any) -> bool:
-    return (
-        isinstance(value, (int, float))
-        and not isinstance(value, bool)
-        and math.isfinite(value)
-        and value >= 0
-    )
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value) and value >= 0
 
 
 def _run_timing_from_artifact(artifact: dict[str, Any]) -> RunTiming | None:
@@ -520,15 +470,11 @@ def _run_timing_from_artifact(artifact: dict[str, Any]) -> RunTiming | None:
         mode=mode,
         total_duration_seconds=float(total),
         test_phase_duration_seconds=float(test_phase),
-        batch_metric_durations_seconds={
-            metric_id: float(duration) for metric_id, duration in batch_metrics.items()
-        },
+        batch_metric_durations_seconds={metric_id: float(duration) for metric_id, duration in batch_metrics.items()},
     )
 
 
-def _validate_serialized_test(
-    *, test_id: str, record: Any, observations: list[MetricObservation]
-) -> None:
+def _validate_serialized_test(*, test_id: str, record: Any, observations: list[MetricObservation]) -> None:
     if not isinstance(record, dict):
         raise ValueError(f"artifact test {test_id!r} must be an object")
     execution = record.get("execution")
@@ -556,32 +502,22 @@ def _validate_serialized_test(
     if len(observation_ids) != len(set(observation_ids)):
         raise ValueError(f"artifact test {test_id!r} repeats an observation metric")
     if set(metric_ids) != set(observation_ids):
-        raise ValueError(
-            f"artifact test {test_id!r} measurements and observations disagree"
-        )
+        raise ValueError(f"artifact test {test_id!r} measurements and observations disagree")
 
 
-def _imperative_run_from_artifact(
-    *, artifact: dict[str, Any], metrics: tuple[MetricDefinition, ...]
-) -> EvaluationRun:
+def _imperative_run_from_artifact(*, artifact: dict[str, Any], metrics: tuple[MetricDefinition, ...]) -> EvaluationRun:
     serialized_tests = artifact["tests"]
     if not isinstance(serialized_tests, dict):
         raise ValueError("artifact tests must be an object")
     if any(
-        not isinstance(test_id, str)
-        or not isinstance(record, dict)
-        or not isinstance(record.get("observations"), list)
+        not isinstance(test_id, str) or not isinstance(record, dict) or not isinstance(record.get("observations"), list)
         for test_id, record in serialized_tests.items()
     ):
         raise ValueError("artifact contains an invalid test record")
-    serialized_observations = {
-        test_id: record["observations"] for test_id, record in serialized_tests.items()
-    }
+    serialized_observations = {test_id: record["observations"] for test_id, record in serialized_tests.items()}
     observations = deserialize_observation_run(serialized_observations, metrics=metrics)
     for test_id, record in serialized_tests.items():
-        _validate_serialized_test(
-            test_id=test_id, record=record, observations=observations[test_id]
-        )
+        _validate_serialized_test(test_id=test_id, record=record, observations=observations[test_id])
     executions = {
         test_id: ExecutionRecord(
             name=record["execution"]["name"],
@@ -592,8 +528,7 @@ def _imperative_run_from_artifact(
     }
     measurements = {
         test_id: tuple(
-            MeasurementCall(metric=call["metric"], arguments=call["arguments"])
-            for call in record["measurements"]
+            MeasurementCall(metric=call["metric"], arguments=call["arguments"]) for call in record["measurements"]
         )
         for test_id, record in serialized_tests.items()
     }
@@ -642,9 +577,7 @@ def shared_run_environment(*, runs: list[EvaluationRun]) -> RunEnvironment:
     """
     if not runs:
         raise ValueError("cannot determine environment from empty runs")
-    configurations = {
-        (run.environment.model, run.environment.reasoning_effort) for run in runs
-    }
+    configurations = {(run.environment.model, run.environment.reasoning_effort) for run in runs}
     if len(configurations) > 1:
         raise SystemExit(
             f"runs disagree on (model, reasoning_effort): "
@@ -683,16 +616,10 @@ def execute_repeated_runs(
     started = time.monotonic()
     results = {}
     with ProcessPoolExecutor(max_workers=workers, mp_context=context) as pool:
-        futures = {
-            pool.submit(run_once, f"{label_prefix}-{index + 1}"): index
-            for index in range(run_count)
-        }
+        futures = {pool.submit(run_once, f"{label_prefix}-{index + 1}"): index for index in range(run_count)}
         for future in as_completed(futures):
             results[futures[future]] = future.result()
-            print(
-                f"{label_prefix} run {len(results)}/{run_count} complete "
-                f"({format_elapsed(started=started)} elapsed)"
-            )
+            print(f"{label_prefix} run {len(results)}/{run_count} complete ({format_elapsed(started=started)} elapsed)")
     return [results[index] for index in range(run_count)]
 
 

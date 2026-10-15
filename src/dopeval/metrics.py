@@ -99,10 +99,7 @@ class MetricObservation:
                 raise ValueError("measured observation requires passed")
             if self.metric.value_type is MetricValueType.SCORE and self.score is None:
                 raise ValueError("measured score observation requires score")
-            if (
-                self.metric.value_type is MetricValueType.BOOLEAN
-                and self.score is not None
-            ):
+            if self.metric.value_type is MetricValueType.BOOLEAN and self.score is not None:
                 raise ValueError("boolean observation must not include score")
         elif self.passed is not None or self.score is not None:
             raise ValueError("unmeasured observation must not include an outcome")
@@ -129,9 +126,7 @@ class Outcome(Generic[OutcomeValue]):
     reason: str | None = None
 
 
-def _measured(
-    definition: MetricDefinition, threshold: float | None, value: Any
-) -> MetricObservation:
+def _measured(definition: MetricDefinition, threshold: float | None, value: Any) -> MetricObservation:
     reason = value.reason if isinstance(value, Outcome) else None
     value = value.value if isinstance(value, Outcome) else value
     if definition.value_type is MetricValueType.BOOLEAN:
@@ -164,9 +159,7 @@ def _error(definition: MetricDefinition, error: Exception) -> MetricObservation:
     )
 
 
-def _outcome(
-    definition: MetricDefinition, threshold: float | None, value: Any
-) -> MetricObservation:
+def _outcome(definition: MetricDefinition, threshold: float | None, value: Any) -> MetricObservation:
     try:
         return _measured(definition, threshold, value)
     except TypeError as error:

@@ -72,9 +72,7 @@ def active_tests(suite: SuiteDefinition) -> tuple[TestDefinition[None], ...]:
     return suite.splits.eval + suite.splits.holdout
 
 
-def select_tests(
-    *, suite: SuiteDefinition, split: Split | None
-) -> tuple[TestDefinition[None], ...]:
+def select_tests(*, suite: SuiteDefinition, split: Split | None) -> tuple[TestDefinition[None], ...]:
     """Return the manifest entries selected by a flow."""
 
     if split is Split.EVAL:
@@ -91,15 +89,10 @@ def _defined(module: ModuleType, name: str) -> Callable[..., Any] | None:
     return None
 
 
-def _check_parameters(
-    module: ModuleType, function: Callable[..., Any], expected: tuple[str, ...]
-) -> None:
+def _check_parameters(module: ModuleType, function: Callable[..., Any], expected: tuple[str, ...]) -> None:
     parameters = tuple(inspect.signature(function).parameters)
     if parameters != expected:
-        raise ValueError(
-            f"{module.__name__}.{function.__name__} must take {expected}, "
-            f"not {parameters}"
-        )
+        raise ValueError(f"{module.__name__}.{function.__name__} must take {expected}, not {parameters}")
 
 
 def validate_suite(suite: SuiteDefinition) -> None:
@@ -113,17 +106,10 @@ def validate_suite(suite: SuiteDefinition) -> None:
     non_tuples = [split for split, tests in entries if not isinstance(tests, tuple)]
     if non_tuples:
         raise ValueError(f"test split collections must be tuples: {non_tuples}")
-    invalid = [
-        (split, value)
-        for split, tests in entries
-        for value in tests
-        if not isinstance(value, TestDefinition)
-    ]
+    invalid = [(split, value) for split, tests in entries for value in tests if not isinstance(value, TestDefinition)]
     if invalid:
         split, value = invalid[0]
-        raise ValueError(
-            f"{split} split entries must be decorated evaluation tests, got {value!r}"
-        )
+        raise ValueError(f"{split} split entries must be decorated evaluation tests, got {value!r}")
 
     locations: dict[int, list[str]] = {}
     tests = []
@@ -133,9 +119,7 @@ def validate_suite(suite: SuiteDefinition) -> None:
             tests.append(value)
     repeated = [names for names in locations.values() if len(names) > 1]
     if repeated:
-        raise ValueError(
-            f"evaluation test appears more than once in manifest: {repeated[0]}"
-        )
+        raise ValueError(f"evaluation test appears more than once in manifest: {repeated[0]}")
 
     ids = [test.id for test in tests]
     duplicates = sorted({test_id for test_id in ids if ids.count(test_id) > 1})
@@ -178,11 +162,7 @@ class _SuiteImportContext:
             yield
             return
 
-        displaced = {
-            name: module
-            for name, module in tuple(sys.modules.items())
-            if self._is_suite_module(name)
-        }
+        displaced = {name: module for name, module in tuple(sys.modules.items()) if self._is_suite_module(name)}
         original_path = sys.path.copy()
         self._active.append(self)
         try:
@@ -194,9 +174,7 @@ class _SuiteImportContext:
         finally:
             sys.path[:] = original_path
             self.suite_modules = {
-                name: module
-                for name, module in tuple(sys.modules.items())
-                if self._is_suite_module(name)
+                name: module for name, module in tuple(sys.modules.items()) if self._is_suite_module(name)
             }
             for name in tuple(sys.modules):
                 if self._is_suite_module(name):
@@ -217,15 +195,11 @@ def _import_suite(directory: Path) -> tuple[ModuleType, _SuiteImportContext]:
     package.__path__ = [str(directory)]
     package.__package__ = package_name
     package.__file__ = str(directory / "__init__.py")
-    package_spec = importlib.util.spec_from_loader(
-        package_name, loader=None, is_package=True
-    )
+    package_spec = importlib.util.spec_from_loader(package_name, loader=None, is_package=True)
     package.__spec__ = package_spec
     import_context.suite_modules[package_name] = package
 
-    spec = importlib.util.spec_from_file_location(
-        module_name, directory / _SUITE_MODULE
-    )
+    spec = importlib.util.spec_from_file_location(module_name, directory / _SUITE_MODULE)
     if spec is None or spec.loader is None:
         raise SystemExit(f"could not load suite module at {directory / _SUITE_MODULE}")
     module = importlib.util.module_from_spec(spec)

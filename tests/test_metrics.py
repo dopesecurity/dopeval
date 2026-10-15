@@ -1,6 +1,7 @@
 from dataclasses import replace
 
 import pytest
+
 from dopeval.gates import (
     BaselineFloor,
     GateScope,
@@ -20,9 +21,7 @@ from dopeval.metrics import (
 )
 from dopeval.run import aggregate_runs
 
-BOOLEAN_METRIC = MetricDefinition(
-    name="boolean-metric", value_type=MetricValueType.BOOLEAN
-)
+BOOLEAN_METRIC = MetricDefinition(name="boolean-metric", value_type=MetricValueType.BOOLEAN)
 SCORE_METRIC = MetricDefinition(name="score-metric", value_type=MetricValueType.SCORE)
 
 
@@ -277,9 +276,7 @@ def test_aggregate_runs_buckets_test_metric_pairs():
         "stable_fail": 1,
         "flaky": 1,
     }
-    assert aggregation["tests"]["test-a"]["metrics"]["score-metric"][
-        "mean_score"
-    ] == pytest.approx(0.7)
+    assert aggregation["tests"]["test-a"]["metrics"]["score-metric"]["mean_score"] == pytest.approx(0.7)
     assert aggregation["metrics"]["boolean-metric"]["pass_rate"] == 0.5
     assert aggregation["metrics"]["score-metric"]["mean_score"] == pytest.approx(0.7)
 
@@ -385,21 +382,9 @@ def test_threshold_uses_metric_aggregate(metric, observations, minimum, actual, 
     ids=["At floor", "Below floor"],
 )
 def test_baseline_floor_allows_configured_regression(current_passes, passed):
-    baseline = aggregate_runs(
-        [
-            {
-                f"test-{index}": [_observation(BOOLEAN_METRIC, index < 8)]
-                for index in range(10)
-            }
-        ]
-    )
+    baseline = aggregate_runs([{f"test-{index}": [_observation(BOOLEAN_METRIC, index < 8)] for index in range(10)}])
     aggregation = aggregate_runs(
-        [
-            {
-                f"test-{index}": [_observation(BOOLEAN_METRIC, index < current_passes)]
-                for index in range(10)
-            }
-        ]
+        [{f"test-{index}": [_observation(BOOLEAN_METRIC, index < current_passes)] for index in range(10)}]
     )
     metrics = (replace(BOOLEAN_METRIC, gates=(BaselineFloor(tolerance=0.1),)),)
 
@@ -433,9 +418,7 @@ def test_baseline_floor_allows_configured_regression(current_passes, passed):
         "Baseline pass not measured now counts as regression",
     ],
 )
-def test_regression_limit_counts_tests_that_passed_in_baseline_and_now_fail(
-    current, regressed_tests, passed
-):
+def test_regression_limit_counts_tests_that_passed_in_baseline_and_now_fail(current, regressed_tests, passed):
     baseline = aggregate_runs(
         [
             {
@@ -446,12 +429,7 @@ def test_regression_limit_counts_tests_that_passed_in_baseline_and_now_fail(
         ]
     )
     aggregation = aggregate_runs(
-        [
-            {
-                test_id: [_observation(BOOLEAN_METRIC, outcome)]
-                for test_id, outcome in current.items()
-            }
-        ]
+        [{test_id: [_observation(BOOLEAN_METRIC, outcome)] for test_id, outcome in current.items()}]
     )
     metrics = (replace(BOOLEAN_METRIC, gates=(RegressionLimit(max_regressions=1),)),)
 
@@ -589,11 +567,7 @@ def test_baseline_pin_scope_gates_only_stable_baseline_passes():
         (
             Threshold,
             {"minimum": 0.5},
-            {
-                "pinned-test": [
-                    _observation(BOOLEAN_METRIC, None, status=ObservationStatus.SKIPPED)
-                ]
-            },
+            {"pinned-test": [_observation(BOOLEAN_METRIC, None, status=ObservationStatus.SKIPPED)]},
         ),
         (
             BaselineFloor,
@@ -610,11 +584,7 @@ def test_baseline_pin_scope_gates_only_stable_baseline_passes():
 )
 def test_baseline_pin_without_current_measurement_fails(gate_type, values, current):
     baseline = aggregate_runs([{"pinned-test": [_observation(BOOLEAN_METRIC, True)]}])
-    metrics = (
-        replace(
-            BOOLEAN_METRIC, gates=(gate_type(scope=GateScope.BASELINE_PINS, **values),)
-        ),
-    )
+    metrics = (replace(BOOLEAN_METRIC, gates=(gate_type(scope=GateScope.BASELINE_PINS, **values),)),)
 
     report = evaluate_gates(
         aggregation=aggregate_runs([current]),
@@ -678,15 +648,7 @@ def test_gate_fails_metric_without_measured_observations():
 
 
 def test_baseline_floor_rejects_baseline_without_measured_observations():
-    baseline = aggregate_runs(
-        [
-            {
-                "test-a": [
-                    _observation(BOOLEAN_METRIC, None, status=ObservationStatus.SKIPPED)
-                ]
-            }
-        ]
-    )
+    baseline = aggregate_runs([{"test-a": [_observation(BOOLEAN_METRIC, None, status=ObservationStatus.SKIPPED)]}])
     aggregation = aggregate_runs([{"test-a": [_observation(BOOLEAN_METRIC, True)]}])
     metrics = (replace(BOOLEAN_METRIC, gates=(BaselineFloor(tolerance=0.1),)),)
 
@@ -846,9 +808,7 @@ def test_namespaced_metric_rejects_invalid_signatures_and_thresholds():
 def test_namespaced_metric_rejects_regression_limit_for_score_metric():
     import dopeval
 
-    with pytest.raises(
-        ValueError, match="RegressionLimit is only valid for boolean metrics"
-    ):
+    with pytest.raises(ValueError, match="RegressionLimit is only valid for boolean metrics"):
 
         @dopeval.metric(gates=(RegressionLimit(max_regressions=0),), threshold=0.8)
         def similarity(result: str) -> float:
@@ -906,9 +866,7 @@ def test_namespaced_batch_metric_rejects_regression_limit_for_score_metric():
     def evaluate(requests: list[str]) -> list[float]:
         return [float(len(request)) for request in requests]
 
-    with pytest.raises(
-        ValueError, match="RegressionLimit is only valid for boolean metrics"
-    ):
+    with pytest.raises(ValueError, match="RegressionLimit is only valid for boolean metrics"):
 
         @dopeval.batch_metric(
             evaluate=evaluate,

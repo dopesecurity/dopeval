@@ -207,8 +207,7 @@ class SearchResultCodec:
 
 
 @dopeval.execution(codec=SearchResultCodec())
-def search(*, query: str) -> SearchResult:
-    ...
+def search(*, query: str) -> SearchResult: ...
 ```
 
 Live runs validate a round trip before accepting an artifact; replay validates

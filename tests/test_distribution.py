@@ -40,9 +40,7 @@ def _repository_files(directory: str) -> set[str]:
 def test_wheel_contains_only_runtime_and_distribution_metadata(built_distributions):
     wheel, _ = built_distributions
     expected_runtime = {
-        path.relative_to(ROOT / "src").as_posix()
-        for path in (ROOT / "src" / "dopeval").iterdir()
-        if path.is_file()
+        path.relative_to(ROOT / "src").as_posix() for path in (ROOT / "src" / "dopeval").iterdir() if path.is_file()
     }
     expected_metadata = {
         f"{DIST_INFO}/METADATA",
@@ -76,11 +74,7 @@ def test_source_distribution_contains_project_sources_and_current_root_files(
     )
 
     with tarfile.open(source) as archive:
-        names = {
-            member.name.partition("/")[2]
-            for member in archive.getmembers()
-            if member.isfile()
-        }
+        names = {member.name.partition("/")[2] for member in archive.getmembers() if member.isfile()}
 
     assert names == expected
 
@@ -90,9 +84,7 @@ def test_built_metadata_declares_the_public_distribution_contract(
 ):
     wheel, _ = built_distributions
     with ZipFile(wheel) as archive:
-        metadata = Parser().parsestr(
-            archive.read(f"{DIST_INFO}/METADATA").decode("utf-8")
-        )
+        metadata = Parser().parsestr(archive.read(f"{DIST_INFO}/METADATA").decode("utf-8"))
         entry_points = archive.read(f"{DIST_INFO}/entry_points.txt").decode("utf-8")
 
     assert metadata["Name"] == "dopeval"
@@ -109,15 +101,11 @@ def test_built_metadata_declares_the_public_distribution_contract(
     classifiers = set(metadata.get_all("Classifier"))
     assert "Development Status :: 3 - Alpha" in classifiers
     assert "Typing :: Typed" in classifiers
-    assert {
-        f"Programming Language :: Python :: 3.{minor}" for minor in (11, 12, 13)
-    } <= classifiers
+    assert {f"Programming Language :: Python :: 3.{minor}" for minor in (11, 12, 13)} <= classifiers
     assert entry_points == "[console_scripts]\ndopeval = dopeval.__main__:main\n"
 
 
-def test_console_and_module_commands_are_equivalent_when_installed(
-    built_distributions, tmp_path
-):
+def test_console_and_module_commands_are_equivalent_when_installed(built_distributions, tmp_path):
     wheel, _ = built_distributions
     environment = tmp_path / "venv"
     subprocess.run(

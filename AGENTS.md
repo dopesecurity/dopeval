@@ -23,17 +23,19 @@ If these conflict materially, stop and ask. Follow `PATTERNS.md` rather than rep
 4. Run `make check` before completion once the repository Make interface is present; until then run the equivalent pytest, strict mypy, and build checks defined in `pyproject.toml`.
 5. Review the diff, public content, package contents, and `git diff --check`.
 
-Useful focused commands:
+Maintained commands:
 
 ```bash
-uv sync --group dev
-uv run pytest -q tests/test_<area>.py
-uv run pytest -q
-uv run mypy src/dopeval
-uv build
-uv run dopeval example inspect --tests
-uv run dopeval example eval
+make help
+make install
+make format
+make check
+make package-smoke
+make clean
 ```
+
+For focused iteration, run `uv run pytest -q tests/test_<area>.py`; finish with
+the complete non-mutating `make check` target.
 
 ## Public history and releases
 

@@ -62,10 +62,7 @@ def evaluate_correctness(
 
     metric = GEval(
         name="Correctness",
-        criteria=(
-            "Determine whether the actual output correctly answers the input "
-            "according to the expected output."
-        ),
+        criteria=("Determine whether the actual output correctly answers the input according to the expected output."),
         evaluation_params=[
             SingleTurnParams.INPUT,
             SingleTurnParams.ACTUAL_OUTPUT,
@@ -95,17 +92,13 @@ def evaluate_correctness(
     missing = sorted(set(request_ids) - set(result_ids))
     unknown = sorted(set(result_ids) - set(request_ids))
     if missing or unknown:
-        raise ValueError(
-            f"DeepEval result identities differ: missing={missing}, unknown={unknown}"
-        )
+        raise ValueError(f"DeepEval result identities differ: missing={missing}, unknown={unknown}")
 
     outcomes: dict[str, Outcome[bool]] = {}
     for test_id, result in zip(result_ids, results, strict=True):
         verdicts = result.metrics_data or []
         if len(verdicts) != 1:
-            raise ValueError(
-                f"DeepEval returned {len(verdicts)} verdicts for {test_id!r}"
-            )
+            raise ValueError(f"DeepEval returned {len(verdicts)} verdicts for {test_id!r}")
         verdict = verdicts[0]
         if not isinstance(verdict.success, bool):
             detail = getattr(verdict, "error", None) or "missing pass/fail verdict"

@@ -37,15 +37,9 @@ def _parser() -> argparse.ArgumentParser:
             help=f"odd number of runs, at least {FLOW_POLICIES[flow].default_runs}",
         )
         command.add_argument("--label", help="suffix for the session directory name")
-        command.add_argument(
-            "--from-artifacts", help="glob of recorded run artifacts to use instead"
-        )
-    command = commands.add_parser(
-        "inspect", help="report manifest membership and baseline evidence"
-    )
-    command.add_argument(
-        "--tests", action="store_true", help="list tests, sources, and baseline metrics"
-    )
+        command.add_argument("--from-artifacts", help="glob of recorded run artifacts to use instead")
+    command = commands.add_parser("inspect", help="report manifest membership and baseline evidence")
+    command.add_argument("--tests", action="store_true", help="list tests, sources, and baseline metrics")
     return parser
 
 

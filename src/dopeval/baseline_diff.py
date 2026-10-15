@@ -98,9 +98,7 @@ def _test_metric_statuses(baseline: Baseline) -> dict[tuple[str, str], str]:
 
 def _bucket_counts(statuses: dict[tuple[str, str], str]) -> dict[str, int]:
     counts = Counter(statuses.values())
-    return {
-        bucket: counts[bucket] for bucket in ("stable_pass", "stable_fail", "flaky")
-    }
+    return {bucket: counts[bucket] for bucket in ("stable_pass", "stable_fail", "flaky")}
 
 
 def _metric_values(baseline: Baseline) -> dict[str, float]:
@@ -108,9 +106,7 @@ def _metric_values(baseline: Baseline) -> dict[str, float]:
     if "tests" not in baseline:
         return {
             metric_name: aggregate["accuracy"]
-            for metric_name, aggregate in baseline.get("aggregate", {})
-            .get("per_check", {})
-            .items()
+            for metric_name, aggregate in baseline.get("aggregate", {}).get("per_check", {}).items()
         }
     values: dict[str, list[float]] = {}
     for metrics in baseline["tests"].values():
@@ -133,16 +129,14 @@ def build_blocks(previous: Baseline, current: Baseline) -> list[Block]:
         blocks.append(
             (
                 "note",
-                "WARNING: corpus scope changed (test count differs); aggregate "
-                "deltas are not directly comparable.",
+                "WARNING: corpus scope changed (test count differs); aggregate deltas are not directly comparable.",
             )
         )
     elif pm.get("corpus_sha256") != cm.get("corpus_sha256"):
         blocks.append(
             (
                 "note",
-                "NOTE: corpus content changed at the same test count; per-metric "
-                "deltas are comparable.",
+                "NOTE: corpus content changed at the same test count; per-metric deltas are comparable.",
             )
         )
 
@@ -215,19 +209,14 @@ def build_blocks(previous: Baseline, current: Baseline) -> list[Block]:
     )
 
     transitions = Counter(
-        (ps.get(pair, "absent"), cs.get(pair, "absent"))
-        for pair in set(ps) | set(cs)
-        if ps.get(pair) != cs.get(pair)
+        (ps.get(pair, "absent"), cs.get(pair, "absent")) for pair in set(ps) | set(cs) if ps.get(pair) != cs.get(pair)
     )
     blocks.append(
         (
             "table",
             f"Test/metric bucket transitions: {sum(transitions.values())}",
             ["from", "to", "pairs"],
-            [
-                [old, new, str(n)]
-                for (old, new), n in sorted(transitions.items(), key=lambda x: -x[1])
-            ],
+            [[old, new, str(n)] for (old, new), n in sorted(transitions.items(), key=lambda x: -x[1])],
         )
     )
 
@@ -336,9 +325,7 @@ def load_git_baseline(*, path: Path, ref: str) -> Baseline:
 
 def main() -> None:
     """Print the semantic diff between a baseline file and its committed version."""
-    parser = argparse.ArgumentParser(
-        description="Diff a working baseline against its version at a git ref."
-    )
+    parser = argparse.ArgumentParser(description="Diff a working baseline against its version at a git ref.")
     parser.add_argument("--baseline", type=Path, required=True)
     parser.add_argument("--base-ref", default="main")
     parser.add_argument("--format", choices=["text", "markdown"], default="text")

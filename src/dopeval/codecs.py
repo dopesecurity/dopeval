@@ -31,9 +31,7 @@ def _json_annotation(annotation: Any) -> bool:
     if origin in (Union, UnionType):
         return all(_json_annotation(member) for member in get_args(annotation))
     if origin is list:
-        return len(get_args(annotation)) == 1 and _json_annotation(
-            get_args(annotation)[0]
-        )
+        return len(get_args(annotation)) == 1 and _json_annotation(get_args(annotation)[0])
     if origin is dict:
         key, value = get_args(annotation)
         return key is str and _json_annotation(value)
@@ -83,9 +81,7 @@ class DataclassResultCodec:
         try:
             return self._result_type(**value)
         except (TypeError, ValueError) as error:
-            raise TypeError(
-                f"could not decode {self._result_type.__name__}: {error}"
-            ) from error
+            raise TypeError(f"could not decode {self._result_type.__name__}: {error}") from error
 
 
 class PydanticResultCodec:
@@ -104,15 +100,11 @@ class PydanticResultCodec:
         return self._result_type.model_validate(value)
 
 
-def codec_for(
-    annotation: Any, codec: ResultCodec[Result] | None
-) -> ResultCodec[Result]:
+def codec_for(annotation: Any, codec: ResultCodec[Result] | None) -> ResultCodec[Result]:
     """Resolve an explicit or built-in codec for an execution return annotation."""
 
     if codec is not None:
-        if not callable(getattr(codec, "encode", None)) or not callable(
-            getattr(codec, "decode", None)
-        ):
+        if not callable(getattr(codec, "encode", None)) or not callable(getattr(codec, "decode", None)):
             raise TypeError("execution codec must define encode() and decode()")
         return codec
     if _json_annotation(annotation):
@@ -121,9 +113,7 @@ def codec_for(
         return cast(ResultCodec[Result], DataclassResultCodec(annotation))
     if isinstance(annotation, type) and issubclass(annotation, BaseModel):
         return cast(ResultCodec[Result], PydanticResultCodec(annotation))
-    raise TypeError(
-        "execution return annotation is unsupported; provide an explicit codec"
-    )
+    raise TypeError("execution return annotation is unsupported; provide an explicit codec")
 
 
 def canonical_arguments(arguments: Mapping[str, Any]) -> dict[str, Any]:

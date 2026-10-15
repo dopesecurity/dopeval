@@ -4,6 +4,7 @@ from dataclasses import replace
 from pathlib import Path
 
 import pytest
+
 from dopeval import __main__ as cli
 from dopeval.flows import run_baseline_flow
 from dopeval.suites import TestSplits as SuiteSplits
@@ -34,9 +35,7 @@ def suite(tmp_path, recorded_session, monkeypatch):
         runs_dir=tmp_path / "runs",
     )
     shutil.copytree(recorded_session, suite.runs_dir / recorded_session.name)
-    shutil.copy(
-        suite.runs_dir / recorded_session.name / "baseline.json", suite.baseline_path
-    )
+    shutil.copy(suite.runs_dir / recorded_session.name / "baseline.json", suite.baseline_path)
     monkeypatch.setattr(cli, "load_suite", lambda path: suite)
     return suite
 
@@ -48,11 +47,7 @@ def suite(tmp_path, recorded_session, monkeypatch):
         (["eval", "--label", "round-1"], {}, 0),
         (
             ["eval"],
-            {
-                "japan": example_suite.CountryFacts(
-                    capital="Kyoto", population=124_000_000
-                )
-            },
+            {"japan": example_suite.CountryFacts(capital="Kyoto", population=124_000_000)},
             1,
         ),
         (["holdout"], {}, 0),
@@ -64,9 +59,7 @@ def suite(tmp_path, recorded_session, monkeypatch):
         "Holdout passes",
     ],
 )
-def test_gated_commands_exit_with_gate_verdict(
-    suite, monkeypatch, command, responses, exit_code
-):
+def test_gated_commands_exit_with_gate_verdict(suite, monkeypatch, command, responses, exit_code):
     for country, response in responses.items():
         monkeypatch.setitem(example_suite.MOCK_LLM_RESPONSES, country, response)
 
@@ -119,9 +112,7 @@ def test_cli_rejects_removed_command(capsys):
         assert command in error
 
 
-def test_inspect_command_without_baseline_renders_detailed_manifest(
-    tmp_path, monkeypatch, capsys
-):
+def test_inspect_command_without_baseline_renders_detailed_manifest(tmp_path, monkeypatch, capsys):
     original_splits = EXAMPLE.definition.splits
     definition = replace(
         EXAMPLE.definition,
@@ -168,7 +159,4 @@ def test_inspect_command_does_not_execute_tests(suite, monkeypatch, capsys):
     output = capsys.readouterr().out
     assert "Suite inventory: example" in output
     assert "eval tests: 3" in output
-    assert (
-        "baseline evidence metrics: answer_is_complete, capital_city_matches, "
-        "population_accuracy" in output
-    )
+    assert "baseline evidence metrics: answer_is_complete, capital_city_matches, population_accuracy" in output

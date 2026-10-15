@@ -51,9 +51,7 @@ class EvaluationContext:
     test_started: bool = False
 
 
-_ACTIVE_CONTEXT: ContextVar[EvaluationContext | None] = ContextVar(
-    "dopeval_evaluation_context", default=None
-)
+_ACTIVE_CONTEXT: ContextVar[EvaluationContext | None] = ContextVar("dopeval_evaluation_context", default=None)
 
 
 def active_context() -> EvaluationContext | None:

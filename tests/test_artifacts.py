@@ -1,8 +1,9 @@
 import json
 from dataclasses import dataclass, replace
 
-import dopeval
 import pytest
+
+import dopeval
 from dopeval.artifacts import load_artifacts, write_artifact
 from dopeval.run import (
     RunTiming,
@@ -74,9 +75,7 @@ def test_imperative_artifact_round_trip_uses_test_centred_schema():
         test_phase_duration_seconds=0.5,
         batch_metric_durations_seconds={"judge:exact": 0.75},
     )
-    run = replace(
-        run_tests(tests=(france,), prompt_sha256="prompt"), timing=timing
-    )
+    run = replace(run_tests(tests=(france,), prompt_sha256="prompt"), timing=timing)
     artifact = build_run_artifact(
         label="eval-1",
         started_at="2026-10-11T00:00:00Z",
@@ -95,13 +94,9 @@ def test_imperative_artifact_round_trip_uses_test_centred_schema():
         "arguments": {"country": "France"},
         "result": "Paris",
     }
-    assert artifact["tests"]["france"]["measurements"] == [
-        {"metric": "exact", "arguments": {"expected": "Paris"}}
-    ]
+    assert artifact["tests"]["france"]["measurements"] == [{"metric": "exact", "arguments": {"expected": "Paris"}}]
     serialized = json.loads(json.dumps(artifact))
-    restored = evaluation_run_from_artifact(
-        artifact=serialized, metrics=(exact.definition,)
-    )
+    restored = evaluation_run_from_artifact(artifact=serialized, metrics=(exact.definition,))
     assert restored == run
     assert (
         build_run_artifact(
@@ -127,14 +122,10 @@ def test_imperative_artifact_without_timing_remains_backward_compatible():
         measured(execute(value="yes"))
 
     run = run_tests(tests=(example,))
-    artifact = build_run_artifact(
-        label="eval-1", started_at="2026-10-11T00:00:00Z", run=run
-    )
+    artifact = build_run_artifact(label="eval-1", started_at="2026-10-11T00:00:00Z", run=run)
     del artifact["timing"]
 
-    restored = evaluation_run_from_artifact(
-        artifact=artifact, metrics=(measured.definition,)
-    )
+    restored = evaluation_run_from_artifact(artifact=artifact, metrics=(measured.definition,))
 
     assert restored == replace(run, timing=None)
 
@@ -252,9 +243,7 @@ def test_artifact_loader_rejects_measurement_observation_mismatch():
         measured(execute(value="yes"))
 
     run = run_tests(tests=(example,))
-    artifact = build_run_artifact(
-        label="eval-1", started_at="2026-10-11T00:00:00Z", run=run
-    )
+    artifact = build_run_artifact(label="eval-1", started_at="2026-10-11T00:00:00Z", run=run)
     artifact["tests"]["example"]["measurements"][0]["metric"] = "different"
 
     with pytest.raises(ValueError, match="measurements and observations disagree"):

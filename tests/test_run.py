@@ -2,8 +2,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-import dopeval
 import pytest
+
+import dopeval
 from dopeval.context import ExecutionRecord, MeasurementCall, active_context
 from dopeval.metrics import ObservationStatus
 from dopeval.run import RunTiming, run_tests
@@ -33,12 +34,8 @@ def test_run_records_execution_measurements_observations_and_fingerprint():
 
     run = run_tests(tests=(france,))
 
-    assert run.executions == {
-        "france": ExecutionRecord("lookup", {"country": "France"}, "Paris")
-    }
-    assert run.measurements == {
-        "france": (MeasurementCall("exact_match", {"expected": "Paris"}),)
-    }
+    assert run.executions == {"france": ExecutionRecord("lookup", {"country": "France"}, "Paris")}
+    assert run.measurements == {"france": (MeasurementCall("exact_match", {"expected": "Paris"}),)}
     assert run.observations["france"][0].passed is True
     assert len(run.test_fingerprints["france"]) == 64
 
@@ -213,8 +210,7 @@ def test_run_rejects_non_serializable_measurement_arguments():
 
     with pytest.raises(
         TypeError,
-        match="test 'unsupported_expectation' metric 'expected_value' argument "
-        "'expected' is not JSON-serializable",
+        match="test 'unsupported_expectation' metric 'expected_value' argument 'expected' is not JSON-serializable",
     ):
         run_tests(tests=(unsupported_expectation,))
 

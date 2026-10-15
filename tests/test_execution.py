@@ -4,10 +4,11 @@ import inspect
 from dataclasses import dataclass
 from types import SimpleNamespace
 
-import dopeval
 import pytest
-from dopeval.context import EvaluationContext, ExecutionRecord, evaluation_context
 from pydantic import BaseModel
+
+import dopeval
+from dopeval.context import EvaluationContext, ExecutionRecord, evaluation_context
 
 
 @dataclass(frozen=True)

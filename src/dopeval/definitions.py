@@ -56,9 +56,7 @@ def _return_annotation(function: Callable[..., Any]) -> Any:
     try:
         return get_type_hints(function).get("return")
     except (NameError, TypeError) as error:
-        raise TypeError(
-            f"could not resolve return annotation for {function.__name__!r}: {error}"
-        ) from error
+        raise TypeError(f"could not resolve return annotation for {function.__name__!r}: {error}") from error
 
 
 class TestDefinition(Generic[Result]):
@@ -70,9 +68,7 @@ class TestDefinition(Generic[Result]):
             raise TypeError(f"test {function.__name__!r} must take no arguments")
         annotation = _return_annotation(function)
         if annotation not in (None, NoneType):
-            raise TypeError(
-                f"test {function.__name__!r} must be annotated to return None"
-            )
+            raise TypeError(f"test {function.__name__!r} must be annotated to return None")
         self.id = _persisted_id(function, id)
         self.function = function
         update_wrapper(self, function)
@@ -82,9 +78,7 @@ class TestDefinition(Generic[Result]):
         if context is None:
             return self.function()
         if context.test is not self or context.test_started:
-            raise RuntimeError(
-                f"test {self.id!r} cannot run while test {context.test.id!r} is active"
-            )
+            raise RuntimeError(f"test {self.id!r} cannot run while test {context.test.id!r} is active")
         context.test_started = True
         returned = self.function()
         if returned is not None:
@@ -104,18 +98,11 @@ class ExecutionDefinition(Generic[Parameters, Result]):
     ):
         _synchronous(function, "execution")
         signature = inspect.signature(function)
-        if any(
-            parameter.kind is not inspect.Parameter.KEYWORD_ONLY
-            for parameter in signature.parameters.values()
-        ):
-            raise TypeError(
-                f"execution {function.__name__!r} must take keyword-only inputs"
-            )
+        if any(parameter.kind is not inspect.Parameter.KEYWORD_ONLY for parameter in signature.parameters.values()):
+            raise TypeError(f"execution {function.__name__!r} must take keyword-only inputs")
         annotation = _return_annotation(function)
         if annotation is None:
-            raise TypeError(
-                f"execution {function.__name__!r} must have a return annotation"
-            )
+            raise TypeError(f"execution {function.__name__!r} must have a return annotation")
         self.id = _persisted_id(function, id)
         self.function = function
         self.signature = signature
@@ -127,9 +114,7 @@ class ExecutionDefinition(Generic[Parameters, Result]):
         if context is None:
             return self.function(*args, **kwargs)
         if context.execution is not None:
-            raise RuntimeError(
-                f"test {context.test.id!r} must call exactly one execution"
-            )
+            raise RuntimeError(f"test {context.test.id!r} must call exactly one execution")
         bound = self.signature.bind(*args, **kwargs)
         bound.apply_defaults()
         arguments = canonical_arguments(bound.arguments)
@@ -138,9 +123,7 @@ class ExecutionDefinition(Generic[Parameters, Result]):
             if recorded is None:
                 raise RuntimeError(f"test {context.test.id!r} has no replay execution")
             if recorded.name != self.id or recorded.arguments != arguments:
-                raise ValueError(
-                    f"recorded execution is incompatible with test {context.test.id!r}"
-                )
+                raise ValueError(f"recorded execution is incompatible with test {context.test.id!r}")
             result = self.codec.decode(recorded.result)
             context.execution = recorded
             return result
@@ -149,23 +132,18 @@ class ExecutionDefinition(Generic[Parameters, Result]):
         # Validate replay before accepting a live result into an artifact.
         decoded = self.codec.decode(encoded)
         if type(decoded) is not type(result) or decoded != result:
-            raise TypeError(
-                f"execution {self.id!r} result does not round-trip through its codec"
-            )
+            raise TypeError(f"execution {self.id!r} result does not round-trip through its codec")
         context.execution = ExecutionRecord(self.id, arguments, encoded)
         return result
 
 
-def _measurement_arguments(
-    *, context: Any, metric_id: str, arguments: dict[str, Any]
-) -> dict[str, Any]:
+def _measurement_arguments(*, context: Any, metric_id: str, arguments: dict[str, Any]) -> dict[str, Any]:
     for name, value in arguments.items():
         try:
             canonical_arguments({name: value})
         except TypeError as error:
             raise TypeError(
-                f"test {context.test.id!r} metric {metric_id!r} argument "
-                f"{name!r} is not JSON-serializable: {error}"
+                f"test {context.test.id!r} metric {metric_id!r} argument {name!r} is not JSON-serializable: {error}"
             ) from error
     return canonical_arguments(arguments)
 
@@ -183,13 +161,9 @@ class MetricDefinition(Generic[Parameters, OutcomeValue]):
         value_type: MetricValueType,
     ):
         self.id = _persisted_id(function, id)
-        self.function: Callable[
-            Parameters, OutcomeValue | Outcome[OutcomeValue]
-        ] = function
+        self.function: Callable[Parameters, OutcomeValue | Outcome[OutcomeValue]] = function
         self.threshold = threshold
-        self.definition = ObservationMetricDefinition(
-            name=self.id, value_type=value_type, gates=gates
-        )
+        self.definition = ObservationMetricDefinition(name=self.id, value_type=value_type, gates=gates)
         update_wrapper(self, function)
 
     def __call__(
@@ -199,23 +173,15 @@ class MetricDefinition(Generic[Parameters, OutcomeValue]):
         if context is None:
             return self.function(*args, **kwargs)
         if context.execution is None:
-            raise RuntimeError(
-                f"test {context.test.id!r} must execute before metric {self.id!r}"
-            )
+            raise RuntimeError(f"test {context.test.id!r} must execute before metric {self.id!r}")
         if self.id in context.seen_metric_ids:
-            raise RuntimeError(
-                f"test {context.test.id!r} calls metric {self.id!r} more than once"
-            )
+            raise RuntimeError(f"test {context.test.id!r} calls metric {self.id!r} more than once")
         bound = inspect.signature(self.function).bind(*args, **kwargs)
         bound.apply_defaults()
         measurement_arguments = _measurement_arguments(
             context=context,
             metric_id=self.id,
-            arguments={
-                name: value
-                for name, value in bound.arguments.items()
-                if name != "result"
-            },
+            arguments={name: value for name, value in bound.arguments.items() if name != "result"},
         )
         context.seen_metric_ids.add(self.id)
         context.metric_definitions[self.id] = self
@@ -239,9 +205,7 @@ class BatchMetricDefinition(Generic[Parameters, Request, OutcomeValue]):
         *,
         evaluate: Callable[
             [list[Request]],
-            list[OutcomeValue]
-            | list[Outcome[OutcomeValue]]
-            | list[OutcomeValue | Outcome[OutcomeValue]],
+            list[OutcomeValue] | list[Outcome[OutcomeValue]] | list[OutcomeValue | Outcome[OutcomeValue]],
         ],
         id: str | None,
         gates: tuple[Any, ...],
@@ -252,40 +216,26 @@ class BatchMetricDefinition(Generic[Parameters, Request, OutcomeValue]):
         self.function: Callable[Parameters, Request] = function
         self.evaluate: Callable[
             [list[Request]],
-            list[OutcomeValue]
-            | list[Outcome[OutcomeValue]]
-            | list[OutcomeValue | Outcome[OutcomeValue]],
+            list[OutcomeValue] | list[Outcome[OutcomeValue]] | list[OutcomeValue | Outcome[OutcomeValue]],
         ] = evaluate
         self.threshold = threshold
-        self.definition = ObservationMetricDefinition(
-            name=self.id, value_type=value_type, gates=gates
-        )
+        self.definition = ObservationMetricDefinition(name=self.id, value_type=value_type, gates=gates)
         update_wrapper(self, function)
 
-    def __call__(
-        self, *args: Parameters.args, **kwargs: Parameters.kwargs
-    ) -> Request | None:
+    def __call__(self, *args: Parameters.args, **kwargs: Parameters.kwargs) -> Request | None:
         context = active_context()
         if context is None:
             return self.function(*args, **kwargs)
         if context.execution is None:
-            raise RuntimeError(
-                f"test {context.test.id!r} must execute before metric {self.id!r}"
-            )
+            raise RuntimeError(f"test {context.test.id!r} must execute before metric {self.id!r}")
         if self.id in context.seen_metric_ids:
-            raise RuntimeError(
-                f"test {context.test.id!r} calls metric {self.id!r} more than once"
-            )
+            raise RuntimeError(f"test {context.test.id!r} calls metric {self.id!r} more than once")
         bound = inspect.signature(self.function).bind(*args, **kwargs)
         bound.apply_defaults()
         measurement_arguments = _measurement_arguments(
             context=context,
             metric_id=self.id,
-            arguments={
-                name: value
-                for name, value in bound.arguments.items()
-                if name != "result"
-            },
+            arguments={name: value for name, value in bound.arguments.items() if name != "result"},
         )
         context.seen_metric_ids.add(self.id)
         context.metric_definitions[self.id] = self
@@ -295,16 +245,12 @@ class BatchMetricDefinition(Generic[Parameters, Request, OutcomeValue]):
         except Exception as error:
             context.observations.append(_error(self.definition, error))
             return None
-        context.batch_queues.setdefault(self, []).append(
-            DeferredMetric(context.test.id, self, request)
-        )
+        context.batch_queues.setdefault(self, []).append(DeferredMetric(context.test.id, self, request))
         return None
 
 
 @overload
-def test(
-    function: Callable[[], Result], *, id: str | None = None
-) -> TestDefinition[Result]: ...
+def test(function: Callable[[], Result], *, id: str | None = None) -> TestDefinition[Result]: ...
 
 
 @overload
@@ -339,9 +285,7 @@ def execution(
     *,
     id: str | None = None,
     codec: ResultCodec[Result] | None = None,
-) -> Callable[
-    [Callable[Parameters, Result]], ExecutionDefinition[Parameters, Result]
-]: ...
+) -> Callable[[Callable[Parameters, Result]], ExecutionDefinition[Parameters, Result]]: ...
 
 
 def execution(
@@ -355,9 +299,7 @@ def execution(
 ):
     """Decorate a synchronous keyword-only recorded execution."""
 
-    def decorate(
-        candidate: Callable[Parameters, Result]
-    ) -> ExecutionDefinition[Parameters, Result]:
+    def decorate(candidate: Callable[Parameters, Result]) -> ExecutionDefinition[Parameters, Result]:
         return ExecutionDefinition(candidate, id=id, codec=codec)
 
     return decorate(function) if function is not None else decorate
@@ -372,49 +314,28 @@ def _metric_signature(function: Callable[..., Any], kind: str) -> None:
         or parameters[0].kind is not inspect.Parameter.POSITIONAL_OR_KEYWORD
     ):
         raise TypeError(f"{kind} {function.__name__!r} must take result first")
-    if any(
-        parameter.kind is not inspect.Parameter.KEYWORD_ONLY
-        for parameter in parameters[1:]
-    ):
-        raise TypeError(
-            f"{kind} {function.__name__!r} inputs after result must be keyword-only"
-        )
+    if any(parameter.kind is not inspect.Parameter.KEYWORD_ONLY for parameter in parameters[1:]):
+        raise TypeError(f"{kind} {function.__name__!r} inputs after result must be keyword-only")
 
 
-def _metric_value_type(
-    annotation: Any, function: Callable[..., Any]
-) -> MetricValueType:
+def _metric_value_type(annotation: Any, function: Callable[..., Any]) -> MetricValueType:
     inner = get_args(annotation)[0] if get_origin(annotation) is Outcome else annotation
-    value_type = {bool: MetricValueType.BOOLEAN, float: MetricValueType.SCORE}.get(
-        inner
-    )
+    value_type = {bool: MetricValueType.BOOLEAN, float: MetricValueType.SCORE}.get(inner)
     if value_type is None:
         raise TypeError(
-            f"{function.__name__!r} must be annotated to return bool, float, "
-            "Outcome[bool] or Outcome[float]"
+            f"{function.__name__!r} must be annotated to return bool, float, Outcome[bool] or Outcome[float]"
         )
     return value_type
 
 
-def _validate_threshold(
-    function: Callable[..., Any], value_type: MetricValueType, threshold: float | None
-) -> None:
+def _validate_threshold(function: Callable[..., Any], value_type: MetricValueType, threshold: float | None) -> None:
     if (threshold is None) is (value_type is MetricValueType.SCORE):
-        raise ValueError(
-            f"{function.__name__!r}: score metrics need a threshold and boolean "
-            "metrics must not have one"
-        )
+        raise ValueError(f"{function.__name__!r}: score metrics need a threshold and boolean metrics must not have one")
 
 
-def _validate_gates(
-    function: Callable[..., Any], value_type: MetricValueType, gates: tuple[Any, ...]
-) -> None:
-    if value_type is MetricValueType.SCORE and any(
-        isinstance(gate, RegressionLimit) for gate in gates
-    ):
-        raise ValueError(
-            f"{function.__name__!r}: RegressionLimit is only valid for boolean metrics"
-        )
+def _validate_gates(function: Callable[..., Any], value_type: MetricValueType, gates: tuple[Any, ...]) -> None:
+    if value_type is MetricValueType.SCORE and any(isinstance(gate, RegressionLimit) for gate in gates):
+        raise ValueError(f"{function.__name__!r}: RegressionLimit is only valid for boolean metrics")
 
 
 def metric(
@@ -450,9 +371,7 @@ def batch_metric(
     *,
     evaluate: Callable[
         [list[Request]],
-        list[OutcomeValue]
-        | list[Outcome[OutcomeValue]]
-        | list[OutcomeValue | Outcome[OutcomeValue]],
+        list[OutcomeValue] | list[Outcome[OutcomeValue]] | list[OutcomeValue | Outcome[OutcomeValue]],
     ],
     gates: tuple[Any, ...] = (),
     id: str | None = None,
@@ -473,9 +392,7 @@ def batch_metric(
         raise TypeError("batch evaluator must take one request list")
     returned = _return_annotation(evaluate)
     if get_origin(returned) is not list or len(get_args(returned)) != 1:
-        raise TypeError(
-            "batch evaluator must be annotated to return a list of outcomes"
-        )
+        raise TypeError("batch evaluator must be annotated to return a list of outcomes")
     value_type = _metric_value_type(get_args(returned)[0], evaluate)
     _validate_threshold(evaluate, value_type, threshold)
 
@@ -484,9 +401,7 @@ def batch_metric(
     ) -> BatchMetricDefinition[Parameters, Request, OutcomeValue]:
         _metric_signature(function, "batch metric")
         if _return_annotation(function) is None:
-            raise TypeError(
-                f"batch metric {function.__name__!r} must have a request return annotation"
-            )
+            raise TypeError(f"batch metric {function.__name__!r} must have a request return annotation")
         _validate_gates(function, value_type, gates)
         return BatchMetricDefinition(
             function,

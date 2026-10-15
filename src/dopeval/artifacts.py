@@ -34,9 +34,7 @@ def write_artifact(*, runs_dir: Path, path: Path, artifact: dict[str, Any]) -> P
     return path
 
 
-def load_artifacts(
-    *, runs_dir: Path, pattern: str
-) -> list[tuple[Path, dict[str, Any]]]:
+def load_artifacts(*, runs_dir: Path, pattern: str) -> list[tuple[Path, dict[str, Any]]]:
     """Load every artifact matching a glob pattern, sorted by path.
 
     Returns:

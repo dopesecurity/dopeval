@@ -8,7 +8,6 @@ from typing import NotRequired, Protocol, TypedDict, cast
 from dopeval.definitions import TestDefinition
 from dopeval.suites import LoadedSuite, SuiteDefinition
 
-
 _BaselineTests = dict[str, dict[str, dict[str, object]]]
 
 
@@ -31,9 +30,7 @@ def _split_metrics(
     tests: tuple[TestDefinition[None], ...],
     baseline_tests: _BaselineTests,
 ) -> Counter[str]:
-    return Counter(
-        metric for test in tests for metric in baseline_tests.get(test.id, {})
-    )
+    return Counter(metric for test in tests for metric in baseline_tests.get(test.id, {}))
 
 
 def _source(test: TestDefinition[None]) -> str:
@@ -89,9 +86,7 @@ def render_inventory(
     for split_name, split_tests in splits[:2]:
         counts = _split_metrics(split_tests, baseline_tests)
         lines.append(f"  {split_name} test/metric pairs: {sum(counts.values())}")
-        lines.extend(
-            f"    {metric}: {count}" for metric, count in sorted(counts.items())
-        )
+        lines.extend(f"    {metric}: {count}" for metric, count in sorted(counts.items()))
 
     lines.extend(
         [

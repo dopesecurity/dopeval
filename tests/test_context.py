@@ -2,8 +2,9 @@ from __future__ import annotations
 
 import inspect
 
-import dopeval
 import pytest
+
+import dopeval
 from dopeval.context import EvaluationContext, active_context, evaluation_context
 
 

@@ -81,9 +81,7 @@ def run_fixture():
 
 @dopeval.execution
 def ask_mock_llm_for_country_facts(*, country: str) -> CountryFacts:
-    return MOCK_LLM_RESPONSES.get(
-        country.lower(), CountryFacts(capital=None, population=None)
-    )
+    return MOCK_LLM_RESPONSES.get(country.lower(), CountryFacts(capital=None, population=None))
 
 
 @dopeval.metric(
@@ -169,9 +167,7 @@ SPLITS = dopeval.TestSplits(
 
 
 def fingerprint() -> list[str]:
-    responses = {
-        country: asdict(facts) for country, facts in MOCK_LLM_RESPONSES.items()
-    }
+    responses = {country: asdict(facts) for country, facts in MOCK_LLM_RESPONSES.items()}
     return [json.dumps(responses, sort_keys=True, separators=(",", ":"))]
 ```
 

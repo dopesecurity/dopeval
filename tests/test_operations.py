@@ -3,6 +3,7 @@ import json
 from dataclasses import replace
 
 import pytest
+
 from dopeval.baseline import build_baseline_for_runs, render_baseline_report
 from dopeval.flows import gate_runs
 from dopeval.gates import BaselineFloor, GateScope, Threshold, render_gate_report
@@ -32,9 +33,7 @@ def _evaluation_run(*, test_ids=("test-a",), judge=None, effort="low"):
     }
     return EvaluationRun(
         observations=observations,
-        environment=RunEnvironment(
-            judge=judge, model="model-x", reasoning_effort=effort
-        ),
+        environment=RunEnvironment(judge=judge, model="model-x", reasoning_effort=effort),
         test_fingerprints={test_id: f"fingerprint-{test_id}" for test_id in test_ids},
     )
 
@@ -77,9 +76,7 @@ def test_build_baseline_for_runs_uses_run_count_and_shared_environment():
                     )
                 ],
             },
-            environment=RunEnvironment(
-                judge=judge, model="model-z", reasoning_effort="high"
-            ),
+            environment=RunEnvironment(judge=judge, model="model-z", reasoning_effort="high"),
             test_fingerprints=test_fingerprints,
         )
         for passed, judge in zip(passes, (None, "judge-y", "judge-z"), strict=True)
@@ -319,9 +316,7 @@ def _run_with_outcomes(passed_by_test):
         "Only new tests skip baseline gates",
     ],
 )
-def test_gate_runs_requires_tests_missing_from_baseline_to_pass_by_majority(
-    test_ids, new_outcomes, ok, new_results
-):
+def test_gate_runs_requires_tests_missing_from_baseline_to_pass_by_majority(test_ids, new_outcomes, ok, new_results):
     baseline = {
         "meta": {},
         "tests": {"known": {"boolean": {"stable": True, "passed": True}}},
@@ -329,10 +324,7 @@ def test_gate_runs_requires_tests_missing_from_baseline_to_pass_by_majority(
     metrics = (replace(BOOLEAN_METRIC, gates=(Threshold(minimum=1.0),)),)
 
     result = gate_runs(
-        runs=[
-            _run_with_outcomes({"known": True, "new": passed})
-            for passed in new_outcomes
-        ],
+        runs=[_run_with_outcomes({"known": True, "new": passed}) for passed in new_outcomes],
         baseline=baseline,
         test_ids=test_ids,
         metrics=metrics,
@@ -341,9 +333,7 @@ def test_gate_runs_requires_tests_missing_from_baseline_to_pass_by_majority(
     assert result["ok"] is ok
     assert result["new_tests"] == ["new"]
     assert [
-        (gate["test"], gate["actual"], gate["passed"])
-        for gate in result["results"]
-        if gate["gate"] == "new_test"
+        (gate["test"], gate["actual"], gate["passed"]) for gate in result["results"] if gate["gate"] == "new_test"
     ] == new_results
 
 

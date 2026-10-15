@@ -6,8 +6,9 @@ from dataclasses import FrozenInstanceError
 from pathlib import Path
 from types import ModuleType
 
-import dopeval
 import pytest
+
+import dopeval
 from dopeval.suites import (
     RunEnvironment,
     Split,
@@ -90,9 +91,7 @@ def test_example_structured_execution_and_metrics_are_directly_callable():
         example_suite.CountryFacts(capital="Paris", population=95), expected=100
     ) == pytest.approx(0.95)
     assert (
-        example_suite.population_accuracy(
-            example_suite.CountryFacts(capital="Paris", population=250), expected=100
-        )
+        example_suite.population_accuracy(example_suite.CountryFacts(capital="Paris", population=250), expected=100)
         == 0.0
     )
     with pytest.raises(FrozenInstanceError):
@@ -156,11 +155,7 @@ def test_load_suite_rejects_invalid_paths(tmp_path, relative, message):
 
 
 def test_manifest_order_selects_flows_and_excludes_inactive():
-    suite = _suite(
-        SplitManifest(
-            eval=(eval_test,), holdout=(holdout_test,), inactive=(inactive_test,)
-        )
-    )
+    suite = _suite(SplitManifest(eval=(eval_test,), holdout=(holdout_test,), inactive=(inactive_test,)))
 
     assert select_tests(suite=suite, split=Split.EVAL) == (eval_test,)
     assert select_tests(suite=suite, split=Split.HOLDOUT) == (holdout_test,)
@@ -234,9 +229,7 @@ def fingerprint():
 
 def test_collect_suite_imports_only_suite_and_preserves_source_metadata(tmp_path):
     folder = _package(tmp_path, VALID_SUITE)
-    (folder / "group_ignored.py").write_text(
-        "raise RuntimeError('must not be imported')\n"
-    )
+    (folder / "group_ignored.py").write_text("raise RuntimeError('must not be imported')\n")
 
     suite = collect_suite(directory=folder)
 
@@ -339,9 +332,7 @@ def fingerprint():
     assert sys.modules["helper"] is original
 
 
-def test_sibling_import_context_preserves_state_and_nested_suite_isolation(
-    tmp_path, monkeypatch
-):
+def test_sibling_import_context_preserves_state_and_nested_suite_isolation(tmp_path, monkeypatch):
     original_helper = ModuleType("helper")
     original_support = ModuleType("support")
     original_child = ModuleType("support.child")

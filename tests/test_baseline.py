@@ -1,6 +1,7 @@
 import json
 
 import pytest
+
 from dopeval.baseline import (
     baseline_aggregation,
     build_baseline,
@@ -15,9 +16,7 @@ from dopeval.metrics import (
 )
 from dopeval.run import aggregate_runs
 
-BOOLEAN_METRIC = MetricDefinition(
-    name="boolean-metric", value_type=MetricValueType.BOOLEAN
-)
+BOOLEAN_METRIC = MetricDefinition(name="boolean-metric", value_type=MetricValueType.BOOLEAN)
 SCORE_METRIC = MetricDefinition(name="score-metric", value_type=MetricValueType.SCORE)
 
 
@@ -144,9 +143,7 @@ def test_baseline_aggregation_selects_tests_and_preserves_approved_evidence():
 
 
 def test_baseline_aggregation_score_matches_aggregated_runs_with_skips():
-    skipped = MetricObservation(
-        metric=SCORE_METRIC, status=ObservationStatus.SKIPPED, passed=None
-    )
+    skipped = MetricObservation(metric=SCORE_METRIC, status=ObservationStatus.SKIPPED, passed=None)
     runs = [
         {
             "test-a": [_observation(SCORE_METRIC, True, score=1.0)],

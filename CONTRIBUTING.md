@@ -10,8 +10,8 @@ You need Python 3.11 or later and [uv](https://docs.astral.sh/uv/).
 ```bash
 git clone https://github.com/dopesecurity/dopeval.git
 cd dopeval
-uv sync --group dev
-uv run pytest -q
+make install
+make unit-tests
 ```
 
 The offline example is a quick end-to-end check:

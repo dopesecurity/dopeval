@@ -7,9 +7,10 @@ from dataclasses import replace
 from functools import partial
 from pathlib import Path
 
+import pytest
+
 import dopeval
 import dopeval.flows as flow_module
-import pytest
 from dopeval.flows import (
     SESSION_RESULT_FILE,
     Flow,
@@ -59,16 +60,11 @@ def committed_suite(suite_and_session):
 
 
 def _gate_results(suite):
-    return [
-        json.loads(path.read_text())
-        for path in sorted(suite.runs_dir.glob("*/gate-result.json"))
-    ]
+    return [json.loads(path.read_text()) for path in sorted(suite.runs_dir.glob("*/gate-result.json"))]
 
 
 @pytest.mark.parametrize("flow", [Flow.EVAL, Flow.HOLDOUT])
-def test_gated_flow_persists_command_and_per_run_timings(
-    committed_suite, monkeypatch, flow
-):
+def test_gated_flow_persists_command_and_per_run_timings(committed_suite, monkeypatch, flow):
     pattern = str(committed_suite.runs_dir / "*-baseline" / "baseline-*.json")
     timestamps = iter(("2026-10-11T00:00:00+00:00", "2026-10-11T00:00:07+00:00"))
     monotonic = iter((20.0, 27.0))
@@ -93,14 +89,10 @@ def test_gated_flow_persists_command_and_per_run_timings(
     )
     assert len(result["run_timings"]) == 5
     assert {timing["mode"] for timing in result["run_timings"]} == {"replay"}
-    assert all(
-        "batch_metric_durations_seconds" in timing for timing in result["run_timings"]
-    )
+    assert all("batch_metric_durations_seconds" in timing for timing in result["run_timings"])
 
 
-def test_baseline_flow_writes_timed_session_result_without_changing_candidate_schema(
-    suite_and_session, monkeypatch
-):
+def test_baseline_flow_writes_timed_session_result_without_changing_candidate_schema(suite_and_session, monkeypatch):
     suite, session_dir = suite_and_session
     pattern = str(session_dir / "baseline-*.json")
     timestamps = iter(("2026-10-11T01:00:00+00:00", "2026-10-11T01:00:09+00:00"))
@@ -190,9 +182,7 @@ def test_baseline_flow_writes_candidate_and_leaves_committed_baseline(
     }
 
 
-def test_baseline_flow_prints_candidate_diff_and_shell_safe_copy_command(
-    committed_suite, capsys
-):
+def test_baseline_flow_prints_candidate_diff_and_shell_safe_copy_command(committed_suite, capsys):
     original = committed_suite.baseline_path.read_bytes()
     pattern = str(committed_suite.runs_dir / "*-baseline" / "baseline-*.json")
 
@@ -209,8 +199,7 @@ def test_baseline_flow_prints_candidate_diff_and_shell_safe_copy_command(
 def test_eval_flow_passes_against_baseline_from_same_system(committed_suite):
     assert run_gated_flow(suite=committed_suite, flow=Flow.EVAL) is True
     assert [
-        (result["flow"], result["ok"], result["fingerprint_verified"])
-        for result in _gate_results(committed_suite)
+        (result["flow"], result["ok"], result["fingerprint_verified"]) for result in _gate_results(committed_suite)
     ] == [("eval", True, True)]
 
 
@@ -233,9 +222,7 @@ def test_eval_flow_fails_when_pinned_test_regresses(committed_suite, monkeypatch
         "Failing test missing from baseline fails",
     ],
 )
-def test_eval_flow_gates_tests_missing_from_baseline_by_majority(
-    committed_suite, new_test, ok
-):
+def test_eval_flow_gates_tests_missing_from_baseline_by_majority(committed_suite, new_test, ok):
     baseline = json.loads(committed_suite.baseline_path.read_text())
     del baseline["tests"][new_test]
     committed_suite.baseline_path.write_text(json.dumps(baseline))
@@ -303,9 +290,7 @@ def test_holdout_flow_refuses_split_without_tests(committed_suite):
 def test_eval_flow_artifact_contains_complete_eval_split(committed_suite):
     run_gated_flow(suite=committed_suite, flow=Flow.EVAL)
 
-    artifact = json.loads(
-        next(committed_suite.runs_dir.glob("*-eval/eval-1.json")).read_text()
-    )
+    artifact = json.loads(next(committed_suite.runs_dir.glob("*-eval/eval-1.json")).read_text())
     assert list(artifact["tests"]) == ["france", "japan", "australia"]
     assert artifact["tests"]["france"]["execution"]["result"] == {
         "capital": "Paris",
@@ -325,9 +310,7 @@ def test_holdout_flow_reloads_absolute_suite_path_in_spawned_workers(
 def test_gated_flow_regates_saved_artifacts_without_recording(committed_suite):
     pattern = str(committed_suite.runs_dir / "*-baseline" / "baseline-*.json")
 
-    ok = run_gated_flow(
-        suite=committed_suite, flow=Flow.HOLDOUT, label="regate", from_artifacts=pattern
-    )
+    ok = run_gated_flow(suite=committed_suite, flow=Flow.HOLDOUT, label="regate", from_artifacts=pattern)
 
     session_dir = next(committed_suite.runs_dir.glob("*-holdout-regate"))
     assert ok is True
@@ -355,9 +338,7 @@ def test_artifact_replay_uses_current_judge_and_recorded_execution_environment(
 
     def environment():
         events.append("environment")
-        return RunEnvironment(
-            judge="judge-b", model="current-model", reasoning_effort="low"
-        )
+        return RunEnvironment(judge="judge-b", model="current-model", reasoning_effort="low")
 
     suite = replace(
         suite,
@@ -370,9 +351,7 @@ def test_artifact_replay_uses_current_judge_and_recorded_execution_environment(
 
     runs = _load_runs(suite=suite, flow=Flow.EVAL, pattern=str(artifact_path))
 
-    assert runs[0].environment == RunEnvironment(
-        judge="judge-b", model="artifact-model", reasoning_effort="high"
-    )
+    assert runs[0].environment == RunEnvironment(judge="judge-b", model="artifact-model", reasoning_effort="high")
     assert events == ["setup", "environment", "teardown"]
 
 
@@ -424,9 +403,7 @@ def _write_legacy_artifacts(suite, session_dir):
     ],
     ids=["Baseline flow", "Holdout flow"],
 )
-def test_flows_reject_runs_recorded_with_another_fingerprint(
-    committed_suite, monkeypatch, run_flow
-):
+def test_flows_reject_runs_recorded_with_another_fingerprint(committed_suite, monkeypatch, run_flow):
     pattern = str(committed_suite.runs_dir / "*-baseline" / "baseline-*.json")
     monkeypatch.setitem(
         example_suite.MOCK_LLM_RESPONSES,
@@ -442,9 +419,7 @@ def test_baseline_flow_rejects_runs_without_recorded_fingerprints(suite_and_sess
     suite, session_dir = suite_and_session
 
     with pytest.raises(SystemExit, match="must record the fingerprint"):
-        run_baseline_flow(
-            suite=suite, from_artifacts=_write_legacy_artifacts(suite, session_dir)
-        )
+        run_baseline_flow(suite=suite, from_artifacts=_write_legacy_artifacts(suite, session_dir))
 
 
 def test_gated_flow_accepts_runs_without_recorded_fingerprints_unverified(
@@ -453,9 +428,7 @@ def test_gated_flow_accepts_runs_without_recorded_fingerprints_unverified(
     session_dir = next(committed_suite.runs_dir.glob("*-baseline"))
     pattern = _write_legacy_artifacts(committed_suite, session_dir)
 
-    ok = run_gated_flow(
-        suite=committed_suite, flow=Flow.HOLDOUT, from_artifacts=pattern
-    )
+    ok = run_gated_flow(suite=committed_suite, flow=Flow.HOLDOUT, from_artifacts=pattern)
 
     assert ok is True
     assert _gate_results(committed_suite)[0]["fingerprint_verified"] is False
@@ -538,9 +511,7 @@ def _write_lazy_import_suite(root, name, value):
     return load_suite(suite_dir), events
 
 
-def test_suite_import_context_covers_full_live_replay_and_metadata_lifecycle(
-    tmp_path, monkeypatch
-):
+def test_suite_import_context_covers_full_live_replay_and_metadata_lifecycle(tmp_path, monkeypatch):
     suite, events_path = _write_lazy_import_suite(tmp_path, "lazy", "lazy-value")
     suite = replace(suite, runs_dir=tmp_path / "runs" / "lazy")
     elsewhere = tmp_path / "elsewhere"
@@ -557,10 +528,10 @@ def test_suite_import_context_covers_full_live_replay_and_metadata_lifecycle(
     )
     artifact = json.loads(artifact_path.read_text())
     assert artifact["model"] == "lazy-value"
-    assert {
-        test_id: record["execution"]["result"]
-        for test_id, record in artifact["tests"].items()
-    } == {"eval_case": "lazy-value", "holdout_case": "lazy-value"}
+    assert {test_id: record["execution"]["result"] for test_id, record in artifact["tests"].items()} == {
+        "eval_case": "lazy-value",
+        "holdout_case": "lazy-value",
+    }
 
     for number in range(1, 6):
         shutil.copy(artifact_path, source_dir / f"replay-{number}.json")
@@ -590,9 +561,7 @@ def test_suite_import_context_covers_full_live_replay_and_metadata_lifecycle(
     assert sys.path == original_path
     assert "helper" not in sys.modules
     package = suite.definition.fingerprint.__module__.partition(".")[0]
-    assert not any(
-        name == package or name.startswith(f"{package}.") for name in sys.modules
-    )
+    assert not any(name == package or name.startswith(f"{package}.") for name in sys.modules)
 
 
 def test_suite_import_context_isolates_same_named_lazy_siblings(tmp_path, monkeypatch):
@@ -628,9 +597,8 @@ def test_batch_metric_measures_the_whole_run_into_the_artifact(tmp_path, monkeyp
 
     tests = json.loads(path.read_text())["tests"]
     assert {
-        test_id: {
-            observation["metric"]: observation["passed"]
-            for observation in record["observations"]
-        }["answer_is_complete"]
+        test_id: {observation["metric"]: observation["passed"] for observation in record["observations"]}[
+            "answer_is_complete"
+        ]
         for test_id, record in tests.items()
     } == {"france": False, "japan": True, "australia": False}

@@ -3,6 +3,7 @@ import re
 import subprocess
 
 import pytest
+
 from dopeval.baseline_diff import load_git_baseline, render_diff
 
 
@@ -25,9 +26,7 @@ def _baseline(*, test_fingerprints, tests, reasoning_effort="low"):
 def test_render_diff_shows_reasoning_effort_change():
     tests = {"test-a": {"boolean-metric": {"stable": True, "passed": True}}}
     previous = _baseline(test_fingerprints={"test-a": "same"}, tests=tests)
-    current = _baseline(
-        test_fingerprints={"test-a": "same"}, tests=tests, reasoning_effort="high"
-    )
+    current = _baseline(test_fingerprints={"test-a": "same"}, tests=tests, reasoning_effort="high")
 
     rendered = render_diff(previous, current)
 

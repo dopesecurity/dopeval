@@ -1,7 +1,8 @@
 from pathlib import Path
 
-import dopeval
 import pytest
+
+import dopeval
 from dopeval.inspect import inspect_suite, render_inventory
 from dopeval.suites import LoadedSuite, SuiteDefinition
 
@@ -58,9 +59,7 @@ def _baseline():
 
 
 def test_inventory_summary_joins_baseline_metrics_to_current_splits():
-    rendered = render_inventory(
-        suite_name="sample", suite=_suite(), baseline=_baseline(), tests=False
-    )
+    rendered = render_inventory(suite_name="sample", suite=_suite(), baseline=_baseline(), tests=False)
 
     assert "active tests: 3" in rendered
     assert "inactive tests: 1" in rendered
@@ -75,16 +74,12 @@ def test_inventory_summary_joins_baseline_metrics_to_current_splits():
 
 
 def test_detailed_inventory_labels_baseline_evidence_and_lists_sources():
-    rendered = render_inventory(
-        suite_name="sample", suite=_suite(), baseline=_baseline(), tests=True
-    )
+    rendered = render_inventory(suite_name="sample", suite=_suite(), baseline=_baseline(), tests=True)
 
     assert "Tests by current split" in rendered
     assert "eval_with_evidence [tests.test_inspect:eval_with_evidence]" in rendered
     assert "baseline evidence metrics: exact_match, known_answer" in rendered
-    assert (
-        "eval_without_evidence [tests.test_inspect:eval_without_evidence]" in rendered
-    )
+    assert "eval_without_evidence [tests.test_inspect:eval_without_evidence]" in rendered
     assert "baseline evidence metrics: none" in rendered
     inactive_section = rendered.split("  inactive (1)", 1)[1]
     assert "inactive_test [tests.test_inspect:inactive_test]" in inactive_section
@@ -110,10 +105,7 @@ def test_inspect_suite_without_baseline_renders_empty_evidence_summary(tmp_path)
     assert "eval test/metric pairs: 0" in rendered
     assert "holdout test/metric pairs: 0" in rendered
     assert (
-        "Active tests absent from baseline: 3\n"
-        "  eval_with_evidence\n"
-        "  eval_without_evidence\n"
-        "  holdout_with_evidence"
+        "Active tests absent from baseline: 3\n  eval_with_evidence\n  eval_without_evidence\n  holdout_with_evidence"
     ) in rendered
     assert "Baseline tests absent from manifest: 0" in rendered
     assert "exact_match" not in rendered
@@ -134,9 +126,7 @@ def test_inspect_suite_still_rejects_malformed_existing_baseline(tmp_path):
         inspect_suite(loaded)
 
 
-def test_inspect_suite_still_rejects_unreadable_existing_baseline(
-    tmp_path, monkeypatch
-):
+def test_inspect_suite_still_rejects_unreadable_existing_baseline(tmp_path, monkeypatch):
     baseline_path = tmp_path / "baseline.json"
     baseline_path.write_text('{"tests": {}}')
     loaded = LoadedSuite(

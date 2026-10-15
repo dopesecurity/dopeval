@@ -14,24 +14,18 @@ from dopeval.suites import RunEnvironment
 
 
 def _json_sha256(value: object) -> str:
-    return hashlib.sha256(
-        json.dumps(value, sort_keys=True, separators=(",", ":")).encode()
-    ).hexdigest()
+    return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
 
 
 def _git_sha() -> str:
     try:
-        result = subprocess.run(
-            ["git", "rev-parse", "HEAD"], capture_output=True, text=True
-        )
+        result = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True)
     except Exception:
         return "unknown"
     return result.stdout.strip() or "unknown" if result.returncode == 0 else "unknown"
 
 
-def compute_hashes(
-    *, test_fingerprints: dict[str, str], fingerprint: list[str]
-) -> dict[str, str]:
+def compute_hashes(*, test_fingerprints: dict[str, str], fingerprint: list[str]) -> dict[str, str]:
     """Hash the system fingerprint and imperative test traces."""
 
     return {
@@ -99,16 +93,8 @@ def baseline_aggregation(
             metric = metrics_by_name.get(metric_name)
             if metric is None:
                 continue
-            value = (
-                float(evidence["passed"])
-                if metric.value_type is MetricValueType.BOOLEAN
-                else evidence["score"]
-            )
-            value_name = (
-                "pass_rate"
-                if metric.value_type is MetricValueType.BOOLEAN
-                else "mean_score"
-            )
+            value = float(evidence["passed"]) if metric.value_type is MetricValueType.BOOLEAN else evidence["score"]
+            value_name = "pass_rate" if metric.value_type is MetricValueType.BOOLEAN else "mean_score"
             test_metrics[metric_name] = {
                 "bucket": baseline_bucket(evidence),
                 value_name: value,
@@ -118,18 +104,12 @@ def baseline_aggregation(
 
     metric_aggregates: dict[str, dict[str, float]] = {}
     for metric, values in values_by_metric.items():
-        value_name = (
-            "pass_rate"
-            if metric.value_type is MetricValueType.BOOLEAN
-            else "mean_score"
-        )
+        value_name = "pass_rate" if metric.value_type is MetricValueType.BOOLEAN else "mean_score"
         metric_aggregates[metric.name] = {value_name: fmean(values)}
     return {"tests": tests, "metrics": metric_aggregates}
 
 
-def build_baseline(
-    *, aggregation: dict[str, Any], meta: dict[str, object]
-) -> dict[str, Any]:
+def build_baseline(*, aggregation: dict[str, Any], meta: dict[str, object]) -> dict[str, Any]:
     """Build baseline evidence from an aggregation of repeated runs.
 
     For every measured test/metric pair, records whether the outcome was stable
@@ -170,9 +150,7 @@ def write_baseline(baseline: dict[str, Any], path: str | Path) -> None:
     temporary.replace(path)
 
 
-def validate_environment(
-    baseline: dict[str, Any], meta: Mapping[str, object]
-) -> list[str]:
+def validate_environment(baseline: dict[str, Any], meta: Mapping[str, object]) -> list[str]:
     """Return the metadata fields that differ between a baseline and now.
 
     A non-empty result is drift: the baseline may no longer describe the system
@@ -187,27 +165,18 @@ def validate_environment(
         "model",
         "reasoning_effort",
     ]
-    return sorted(
-        field for field in fields if baseline["meta"].get(field) != meta.get(field)
-    )
+    return sorted(field for field in fields if baseline["meta"].get(field) != meta.get(field))
 
 
-def render_baseline_report(
-    *, aggregation: dict[str, Any], baseline: dict[str, Any]
-) -> str:
+def render_baseline_report(*, aggregation: dict[str, Any], baseline: dict[str, Any]) -> str:
     """Render a text summary of baseline buckets and backlog and flaky pairs."""
     buckets = aggregation["buckets"]
     lines = [
-        f"test/metric pairs: gate={buckets['stable_pass']} "
-        f"backlog={buckets['stable_fail']} flaky={buckets['flaky']}"
+        f"test/metric pairs: gate={buckets['stable_pass']} backlog={buckets['stable_fail']} flaky={buckets['flaky']}"
     ]
     for bucket, label in (("stable_fail", "backlog"), ("flaky", "flaky")):
         for test_id, metrics in sorted(baseline["tests"].items()):
-            selected = sorted(
-                name
-                for name, evidence in metrics.items()
-                if baseline_bucket(evidence) == bucket
-            )
+            selected = sorted(name for name, evidence in metrics.items() if baseline_bucket(evidence) == bucket)
             if selected:
                 lines.append(f"  {label}: {test_id}: {', '.join(selected)}")
     return "\n".join(lines)
@@ -242,13 +211,10 @@ def build_baseline_for_runs(
         extra_test_ids = sorted(set(run.observations) - expected_test_ids)
         if missing_test_ids or extra_test_ids:
             raise ValueError(
-                f"baseline run {run_number} has different tests: "
-                f"missing={missing_test_ids}, extra={extra_test_ids}"
+                f"baseline run {run_number} has different tests: missing={missing_test_ids}, extra={extra_test_ids}"
             )
         if run.test_fingerprints != first_fingerprints:
-            raise ValueError(
-                f"baseline run {run_number} produced different test fingerprints"
-            )
+            raise ValueError(f"baseline run {run_number} produced different test fingerprints")
     aggregation = aggregate_runs([run.observations for run in runs])
     meta = compute_meta(
         test_fingerprints=first_fingerprints,

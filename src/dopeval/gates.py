@@ -98,14 +98,8 @@ def _gate_value(
     metric: MetricDefinition,
     test_id: str | None = None,
 ) -> float | None:
-    metrics = (
-        aggregation["metrics"]
-        if test_id is None
-        else aggregation["tests"].get(test_id, {}).get("metrics", {})
-    )
-    value_name = (
-        "pass_rate" if metric.value_type is MetricValueType.BOOLEAN else "mean_score"
-    )
+    metrics = aggregation["metrics"] if test_id is None else aggregation["tests"].get(test_id, {}).get("metrics", {})
+    value_name = "pass_rate" if metric.value_type is MetricValueType.BOOLEAN else "mean_score"
     return cast(float | None, metrics.get(metric.name, {}).get(value_name))
 
 
@@ -118,15 +112,11 @@ def _gate_minimum(
     if isinstance(gate, Threshold):
         return gate.minimum
     if baseline is None:
-        raise ValueError(
-            f"baseline floor for metric {metric.name!r} requires a baseline"
-        )
+        raise ValueError(f"baseline floor for metric {metric.name!r} requires a baseline")
     baseline_value = _gate_value(baseline, metric, test_id)
     if baseline_value is None:
         target = "metric" if test_id is None else f"test {test_id!r} metric"
-        raise ValueError(
-            f"baseline has no measured observations for {target} {metric.name!r}"
-        )
+        raise ValueError(f"baseline has no measured observations for {target} {metric.name!r}")
     return max(0.0, baseline_value - gate.tolerance)
 
 
@@ -153,9 +143,7 @@ def _regression_limit_result(
     baseline: dict[str, Any] | None,
 ) -> dict[str, Any]:
     if baseline is None:
-        raise ValueError(
-            f"regression limit for metric {metric.name!r} requires a baseline"
-        )
+        raise ValueError(f"regression limit for metric {metric.name!r} requires a baseline")
     regressed_tests = []
     for test_id in sorted(baseline["tests"]):
         baseline_rate = _gate_value(baseline, metric, test_id)
@@ -188,9 +176,7 @@ def _threshold_results(
         minimum = _gate_minimum(gate, metric, baseline, test_id)
         results.append(
             {
-                "gate": (
-                    "threshold" if isinstance(gate, Threshold) else "baseline_floor"
-                ),
+                "gate": ("threshold" if isinstance(gate, Threshold) else "baseline_floor"),
                 "metric": metric.name,
                 "scope": gate.scope.value,
                 "test": test_id,
@@ -228,9 +214,7 @@ def evaluate_gates(
     for metric in metrics:
         for gate in metric.gates:
             if isinstance(gate, RegressionLimit):
-                results.append(
-                    _regression_limit_result(gate, metric, aggregation, baseline)
-                )
+                results.append(_regression_limit_result(gate, metric, aggregation, baseline))
             else:
                 results.extend(_threshold_results(gate, metric, aggregation, baseline))
     gated_metrics = {metric.name for metric in metrics if metric.gates}
@@ -241,9 +225,7 @@ def evaluate_gates(
     }
 
 
-def evaluate_new_tests(
-    *, aggregation: dict[str, Any], metrics: tuple[MetricDefinition, ...]
-) -> list[dict[str, Any]]:
+def evaluate_new_tests(*, aggregation: dict[str, Any], metrics: tuple[MetricDefinition, ...]) -> list[dict[str, Any]]:
     """Require every gated metric measured for each aggregated test to pass by
     majority.
 
@@ -275,9 +257,7 @@ def render_gate_report(*, result: dict[str, Any], title: str) -> str:
     report-only metrics."""
     lines = [f"=== {title} ==="]
     if result.get("new_tests"):
-        lines.append(
-            f"  NEW tests must pass by majority: {', '.join(result['new_tests'])}"
-        )
+        lines.append(f"  NEW tests must pass by majority: {', '.join(result['new_tests'])}")
     for gate in result["results"]:
         if gate["passed"]:
             continue
@@ -291,8 +271,7 @@ def render_gate_report(*, result: dict[str, Any], title: str) -> str:
         target = f" test={gate['test']}" if gate["test"] is not None else ""
         actual = "unmeasured" if gate["actual"] is None else f"{gate['actual']:.3f}"
         lines.append(
-            f"  FAIL {gate['gate']} metric={gate['metric']}{target} "
-            f"actual={actual} minimum={gate['minimum']:.3f}"
+            f"  FAIL {gate['gate']} metric={gate['metric']}{target} actual={actual} minimum={gate['minimum']:.3f}"
         )
     for metric in result["report_only_metrics"]:
         lines.append(f"  REPORT metric={metric}")

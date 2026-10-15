@@ -94,9 +94,7 @@ def _run_timing_summary(runs: list[EvaluationRun]) -> list[dict[str, Any]]:
             "mode": run.timing.mode,
             "total_duration_seconds": run.timing.total_duration_seconds,
             "test_phase_duration_seconds": run.timing.test_phase_duration_seconds,
-            "batch_metric_durations_seconds": (
-                run.timing.batch_metric_durations_seconds
-            ),
+            "batch_metric_durations_seconds": (run.timing.batch_metric_durations_seconds),
         }
         for number, run in enumerate(runs, start=1)
         if run.timing is not None
@@ -116,30 +114,22 @@ def _metric_definitions(runs: list[EvaluationRun]) -> tuple[MetricDefinition, ..
             for observation in observations:
                 previous = definitions.get(observation.metric.name)
                 if previous is not None and previous != observation.metric:
-                    raise ValueError(
-                        f"conflicting definitions for metric {observation.metric.name!r}"
-                    )
+                    raise ValueError(f"conflicting definitions for metric {observation.metric.name!r}")
                 definitions.setdefault(observation.metric.name, observation.metric)
     return tuple(definitions.values())
 
 
-def _selected_tests(
-    *, suite: LoadedSuite, flow: Flow
-) -> tuple[TestDefinition[None], ...]:
+def _selected_tests(*, suite: LoadedSuite, flow: Flow) -> tuple[TestDefinition[None], ...]:
     return select_tests(suite=suite.definition, split=FLOW_POLICIES[flow].split)
 
 
 def _corpus_hash(test_fingerprints: dict[str, str]) -> str:
-    return compute_hashes(test_fingerprints=test_fingerprints, fingerprint=[])[
-        "corpus_sha256"
-    ]
+    return compute_hashes(test_fingerprints=test_fingerprints, fingerprint=[])["corpus_sha256"]
 
 
 def _new_session_dir(*, suite: LoadedSuite, flow: Flow, label: str | None) -> Path:
     if label is not None and not _LABEL.match(label):
-        raise SystemExit(
-            f"label {label!r} may only contain letters, digits, '.', '_', '-'"
-        )
+        raise SystemExit(f"label {label!r} may only contain letters, digits, '.', '_', '-'")
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     name = f"{stamp}-{flow.value}" + (f"-{label}" if label else "")
     suite.runs_dir.mkdir(parents=True, exist_ok=True)
@@ -168,22 +158,14 @@ def render_run_summary(observations: ObservationRun) -> str:
     passed_tests = 0
     for test_id, test_observations in observations.items():
         failed = [
-            observation.metric.name
-            + (" (error)" if observation.status is ObservationStatus.ERROR else "")
+            observation.metric.name + (" (error)" if observation.status is ObservationStatus.ERROR else "")
             for observation in test_observations
             if observation.status is ObservationStatus.ERROR
-            or (
-                observation.status is ObservationStatus.MEASURED
-                and not observation.passed
-            )
+            or (observation.status is ObservationStatus.MEASURED and not observation.passed)
         ]
         passed_tests += not failed
-        lines.append(
-            f"{test_id:32} {'FAIL' if failed else 'PASS':8} {', '.join(failed)}"
-        )
-    lines.append(
-        f"\n{passed_tests}/{len(observations)} tests passed every measured metric"
-    )
+        lines.append(f"{test_id:32} {'FAIL' if failed else 'PASS':8} {', '.join(failed)}")
+    lines.append(f"\n{passed_tests}/{len(observations)} tests passed every measured metric")
     return "\n".join(lines)
 
 
@@ -199,9 +181,7 @@ def _record_run(
     definition = suite.definition
     tests = _selected_tests(suite=suite, flow=flow)
     with definition.import_context():
-        prompt_sha256 = compute_hashes(
-            test_fingerprints={}, fingerprint=definition.fingerprint()
-        )["prompt_sha256"]
+        prompt_sha256 = compute_hashes(test_fingerprints={}, fingerprint=definition.fingerprint())["prompt_sha256"]
         with definition.run_fixture():
             environment = definition.environment()
             started_at = datetime.now(timezone.utc).isoformat()
@@ -220,9 +200,7 @@ def _record_run(
         run=run,
         details={"suite": suite.name, "flow": flow.value},
     )
-    path = write_artifact(
-        runs_dir=suite.runs_dir, path=session_dir / f"{label}.json", artifact=artifact
-    )
+    path = write_artifact(runs_dir=suite.runs_dir, path=session_dir / f"{label}.json", artifact=artifact)
     print(f"\nwrote {path}")
     return path, run
 
@@ -333,9 +311,7 @@ def _load_runs(
     return runs
 
 
-def _verify_run_hashes(
-    *, runs: list[EvaluationRun], prompt_sha256: str, test_fingerprints: dict[str, str]
-) -> bool:
+def _verify_run_hashes(*, runs: list[EvaluationRun], prompt_sha256: str, test_fingerprints: dict[str, str]) -> bool:
     """Verify system provenance and current traces for each selected run."""
 
     verified = True
@@ -344,43 +320,27 @@ def _verify_run_hashes(
             verified = False
         elif run.prompt_sha256 != prompt_sha256:
             raise SystemExit(
-                "runs were recorded with a different fingerprint or corpus than the "
-                "working tree; record them again"
+                "runs were recorded with a different fingerprint or corpus than the working tree; record them again"
             )
         fingerprints = run.test_fingerprints
         if fingerprints is None:
             verified = False
             continue
-        expected = {
-            test_id: test_fingerprints[test_id]
-            for test_id in fingerprints
-            if test_id in test_fingerprints
-        }
+        expected = {test_id: test_fingerprints[test_id] for test_id in fingerprints if test_id in test_fingerprints}
         if fingerprints != expected:
-            raise SystemExit(
-                "runs produced different test fingerprints than the working tree; "
-                "record them again"
-            )
+            raise SystemExit("runs produced different test fingerprints than the working tree; record them again")
     return verified
 
 
-def _selected_observations(
-    runs: list[EvaluationRun], test_ids: list[str]
-) -> list[ObservationRun]:
+def _selected_observations(runs: list[EvaluationRun], test_ids: list[str]) -> list[ObservationRun]:
     selected = set(test_ids)
     observation_runs = []
     for run_number, run in enumerate(runs, start=1):
         missing_test_ids = sorted(selected - set(run.observations))
         if missing_test_ids:
-            raise ValueError(
-                f"gate run {run_number} is missing tests: {missing_test_ids}"
-            )
+            raise ValueError(f"gate run {run_number} is missing tests: {missing_test_ids}")
         observation_runs.append(
-            {
-                test_id: observations
-                for test_id, observations in run.observations.items()
-                if test_id in selected
-            }
+            {test_id: observations for test_id, observations in run.observations.items() if test_id in selected}
         )
     return observation_runs
 
@@ -395,13 +355,10 @@ def _check_metric_coverage(
             (test_id, metric_name)
             for test_id, test in baseline["tests"].items()
             for metric_name in test["metrics"].keys() & metric_names
-            if metric_name
-            not in {observation.metric.name for observation in run[test_id]}
+            if metric_name not in {observation.metric.name for observation in run[test_id]}
         )
         if missing_pairs:
-            raise ValueError(
-                f"gate run {run_number} is missing baseline metrics: {missing_pairs}"
-            )
+            raise ValueError(f"gate run {run_number} is missing baseline metrics: {missing_pairs}")
 
 
 def _baseline_with_observed_metric_topology(
@@ -452,21 +409,12 @@ def gate_runs(
     observation_runs = _selected_observations(runs, test_ids)
     known_ids = [test_id for test_id in test_ids if test_id in baseline["tests"]]
     new_ids = [test_id for test_id in test_ids if test_id not in baseline["tests"]]
-    known_runs = [
-        {test_id: run[test_id] for test_id in known_ids} for run in observation_runs
-    ]
-    new_runs = [
-        {test_id: run[test_id] for test_id in new_ids} for run in observation_runs
-    ]
+    known_runs = [{test_id: run[test_id] for test_id in known_ids} for run in observation_runs]
+    new_runs = [{test_id: run[test_id] for test_id in new_ids} for run in observation_runs]
     known_metric_names = {
-        observation.metric.name
-        for run in known_runs
-        for observations in run.values()
-        for observation in observations
+        observation.metric.name for run in known_runs for observations in run.values() for observation in observations
     }
-    known_metrics = tuple(
-        metric for metric in metrics if metric.name in known_metric_names
-    )
+    known_metrics = tuple(metric for metric in metrics if metric.name in known_metric_names)
     projected_baseline = baseline_aggregation(
         baseline=_baseline_with_observed_metric_topology(baseline, known_runs),
         test_ids=known_ids,
@@ -486,9 +434,7 @@ def gate_runs(
         if known_ids
         else {"ok": True, "results": []}
     )
-    new_results = evaluate_new_tests(
-        aggregation=aggregate_runs(new_runs), metrics=metrics
-    )
+    new_results = evaluate_new_tests(aggregation=aggregate_runs(new_runs), metrics=metrics)
     measured = {
         observation.metric.name
         for run in observation_runs
@@ -498,9 +444,7 @@ def gate_runs(
     return {
         "ok": known["ok"] and all(result["passed"] for result in new_results),
         "results": known["results"] + new_results,
-        "report_only_metrics": sorted(
-            measured - {metric.name for metric in metrics if metric.gates}
-        ),
+        "report_only_metrics": sorted(measured - {metric.name for metric in metrics if metric.gates}),
         "new_tests": new_ids,
     }
 
@@ -521,11 +465,7 @@ def _check_baseline_measures_gated_metrics(
     test_ids: list[str],
     metrics: tuple[MetricDefinition, ...],
 ) -> None:
-    evidenced = {
-        (test_id, metric_name)
-        for test_id, test in baseline["tests"].items()
-        for metric_name in test
-    }
+    evidenced = {(test_id, metric_name) for test_id, test in baseline["tests"].items() for metric_name in test}
     measured = {
         (test_id, observation.metric.name)
         for run in runs
@@ -535,9 +475,7 @@ def _check_baseline_measures_gated_metrics(
     }
     gated_metrics = {metric.name for metric in metrics if metric.gates}
     missing = sorted(
-        (test_id, metric_name)
-        for test_id, metric_name in measured - evidenced
-        if metric_name in gated_metrics
+        (test_id, metric_name) for test_id, metric_name in measured - evidenced if metric_name in gated_metrics
     )
     if missing:
         raise SystemExit(
@@ -604,9 +542,7 @@ def run_gated_flow(
     selected_fingerprints = evaluation_runs[0].test_fingerprints or {}
     current_fingerprints = {
         test_id: fingerprint
-        for test_id, fingerprint in baseline.get("meta", {})
-        .get("test_fingerprints", {})
-        .items()
+        for test_id, fingerprint in baseline.get("meta", {}).get("test_fingerprints", {}).items()
         if test_id in {test.id for test in active_tests(suite.definition)}
     }
     current_fingerprints.update(selected_fingerprints)
@@ -625,10 +561,7 @@ def run_gated_flow(
         test_fingerprints=evaluation_runs[0].test_fingerprints or {},
     )
     if not fingerprint_verified:
-        print(
-            "WARN some runs do not record their fingerprint, so their provenance "
-            "cannot be fully verified"
-        )
+        print("WARN some runs do not record their fingerprint, so their provenance cannot be fully verified")
     drift = validate_environment(baseline, meta)
     result = gate_runs(
         runs=evaluation_runs,
@@ -724,10 +657,7 @@ def run_baseline_flow(
         prompt_sha256=candidate["meta"]["prompt_sha256"],
         test_fingerprints=candidate["meta"]["test_fingerprints"],
     ):
-        raise SystemExit(
-            "baseline runs must record the fingerprint and corpus they ran with; "
-            "record them again"
-        )
+        raise SystemExit("baseline runs must record the fingerprint and corpus they ran with; record them again")
     path = session_dir / CANDIDATE_FILE
     write_baseline(candidate, path)
     print(f"\n{render_baseline_report(aggregation=aggregation, baseline=candidate)}")
