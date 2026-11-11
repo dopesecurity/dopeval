@@ -6,7 +6,7 @@ import dopeval
 from dopeval.context import EvaluationContext, active_context, evaluation_context
 
 
-def test_test_supports_explicit_persisted_id_and_direct_calls():
+def test_evaluation_test_supports_explicit_id_and_direct_invocation():
     calls = []
 
     @dopeval.test(id="established-id")
@@ -29,12 +29,12 @@ async def _async_test() -> None:
         pytest.param(_async_test, id="async"),
     ],
 )
-def test_test_rejects_invalid_functions(function):
+def test_evaluation_test_decorator_rejects_invalid_callables(function):
     with pytest.raises(TypeError):
         dopeval.test(function)
 
 
-def test_test_requires_none_return_annotation():
+def test_evaluation_test_decorator_requires_none_return_annotation():
     def value_test() -> str:
         return "value"
 
