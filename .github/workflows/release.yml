@@ -1,0 +1,33 @@
+name: Release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  publish-pypi:
+    name: Check and publish to PyPI
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/project/dopeval/
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - run: uv python install 3.11
+      - run: make install
+        env:
+          UV_PYTHON: "3.11"
+      - run: make check
+        env:
+          UV_PYTHON: "3.11"
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          # A version cannot be uploaded twice; bump VERSION to publish a release.
+          skip-existing: true

@@ -1,0 +1,86 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "dopeval"
+dynamic = ["version"]
+description = "Imperative evaluation framework for prompts and agents"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "dope.security" }]
+keywords = ["ai", "agents", "evaluation", "testing"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Software Development :: Testing",
+    "Typing :: Typed",
+]
+dependencies = ["pydantic>=2"]
+
+[project.urls]
+Homepage = "https://dope.security"
+Repository = "https://github.com/dopesecurity/dopeval"
+Changelog = "https://github.com/dopesecurity/dopeval/blob/main/CHANGELOG.md"
+
+[project.scripts]
+dopeval = "dopeval.__main__:main"
+
+[tool.hatch.version]
+path = "VERSION"
+pattern = "^(?P<version>.+)$"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/dopeval"]
+exclude = ["**/__pycache__/**", "**/*.pyc"]
+
+[tool.hatch.build.targets.sdist]
+include = [
+    "/.gitignore",
+    "/CHANGELOG.md",
+    "/CONTRIBUTING.md",
+    "/LICENSE",
+    "/README.md",
+    "/SECURITY.md",
+    "/VERSION",
+    "/docs",
+    "/example",
+    "/pyproject.toml",
+    "/src/dopeval",
+    "/tests",
+    "/uv.lock",
+]
+exclude = ["**/__pycache__/**", "**/*.pyc"]
+
+[dependency-groups]
+dev = [
+    "mypy>=1.11",
+    "pytest>=7.3.1",
+    "ruff>=0.5.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+mypy_path = "src"
+explicit_package_bases = true
+files = ["src/dopeval"]
+
+[tool.ruff]
+target-version = "py311"
+src = ["src"]
+line-length = 120
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "C4"]
