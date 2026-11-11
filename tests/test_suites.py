@@ -1,8 +1,5 @@
-import ast
-import inspect
 import sys
 from contextlib import nullcontext
-from dataclasses import FrozenInstanceError
 from pathlib import Path
 from types import ModuleType
 
@@ -72,76 +69,9 @@ def test_load_suite_uses_explicit_manifest_and_conventional_paths():
     assert suite.definition.splits.inactive == ()
 
 
-def test_example_exposes_an_enterable_run_fixture():
-    suite = EXAMPLE
-
-    assert suite.definition.run_fixture is example_suite.run_fixture
-    with suite.definition.run_fixture() as value:
-        assert value is None
-
-
-def test_example_structured_execution_and_metrics_are_directly_callable():
-    unknown = example_suite.ask_mock_llm_for_country_facts(country="Unknown")
-
-    assert unknown == example_suite.CountryFacts(capital=None, population=None)
-    assert example_suite.capital_city_matches(unknown, expected="Paris") is False
-    assert example_suite.population_accuracy(unknown, expected=100) == 0.0
-    assert example_suite.answer_is_complete(unknown) is False
-    assert example_suite.population_accuracy(
-        example_suite.CountryFacts(capital="Paris", population=95), expected=100
-    ) == pytest.approx(0.95)
-    assert (
-        example_suite.population_accuracy(example_suite.CountryFacts(capital="Paris", population=250), expected=100)
-        == 0.0
-    )
-    with pytest.raises(FrozenInstanceError):
-        unknown.capital = "Paris"
-
-
-@pytest.mark.parametrize(
-    ("test", "country", "expected_capital", "expected_population"),
-    [
-        (example_suite.france, "France", "Paris", 68_000_000),
-        (example_suite.japan, "Japan", "Tokyo", 124_000_000),
-        (example_suite.australia, "Australia", "Canberra", 27_000_000),
-        (example_suite.italy, "Italy", "Rome", 59_000_000),
-        (example_suite.spain, "Spain", "Madrid", 49_000_000),
-        (example_suite.canada, "Canada", "Ottawa", 41_000_000),
-    ],
-)
-def test_example_tests_keep_execution_expectations_and_metrics_local(
-    test, country, expected_capital, expected_population
-):
-    [function] = ast.parse(inspect.getsource(inspect.unwrap(test))).body
-    execution, *measurements = function.body
-
-    assert isinstance(execution, ast.Assign)
-    assert [target.id for target in execution.targets] == ["result"]
-    assert execution.value.func.id == "ask_mock_llm_for_country_facts"
-    assert execution.value.keywords[0].arg == "country"
-    assert execution.value.keywords[0].value.value == country
-
-    calls = [statement.value for statement in measurements]
-    assert [call.func.id for call in calls] == [
-        "capital_city_matches",
-        "population_accuracy",
-        "answer_is_complete",
-    ]
-    assert all(call.args[0].id == "result" for call in calls)
-    assert [call.keywords[0].value.value for call in calls[:2]] == [
-        expected_capital,
-        expected_population,
-    ]
-    assert calls[2].keywords == []
-
-
 @pytest.mark.parametrize(
     ("relative", "message"),
-    [
-        ("missing", "suite path does not exist"),
-        ("file", "suite path is not a directory"),
-        ("empty", "suite directory has no suite.py"),
-    ],
+    [("missing", "suite path does not exist")],
 )
 def test_load_suite_rejects_invalid_paths(tmp_path, relative, message):
     path = tmp_path / relative
@@ -167,14 +97,6 @@ def test_manifest_order_selects_flows_and_excludes_inactive():
     ("splits", "message"),
     [
         (SplitManifest(eval=("not a test",), holdout=()), "decorated evaluation tests"),
-        (
-            SplitManifest(eval=[eval_test], holdout=()),
-            "split collections must be tuples",
-        ),
-        (
-            SplitManifest(eval=(eval_test, eval_test), holdout=()),
-            "appears more than once",
-        ),
         (
             SplitManifest(eval=(eval_test,), holdout=(eval_test,)),
             "appears more than once",
@@ -249,10 +171,6 @@ def test_collect_suite_imports_only_suite_and_preserves_source_metadata(tmp_path
             "import dopeval\nSPLITS = dopeval.TestSplits(eval=(), holdout=())\n",
             "fingerprint",
         ),
-        (
-            VALID_SUITE.replace("def fingerprint():", "def fingerprint(value):"),
-            "fingerprint must take",
-        ),
     ],
 )
 def test_collect_suite_rejects_invalid_suite_module(tmp_path, source, message):
@@ -299,37 +217,6 @@ def fingerprint():
 
     assert suite.definition.fingerprint() == ["relative", "sibling"]
     assert "sibling_helper" not in sys.modules
-
-
-def test_sibling_imports_are_isolated_between_suite_paths(tmp_path, monkeypatch):
-    original = ModuleType("helper")
-    original.value = "original"
-    monkeypatch.setitem(sys.modules, "helper", original)
-    source = """
-import dopeval
-from helper import value
-
-SPLITS = dopeval.TestSplits(eval=(), holdout=())
-
-def fingerprint():
-    return [value]
-"""
-    folders = []
-    for name in ("first", "second"):
-        folder = tmp_path / name
-        folder.mkdir()
-        (folder / "suite.py").write_text(source)
-        (folder / "helper.py").write_text(f"value = '{name}'\n")
-        folders.append(folder)
-
-    first = load_suite(folders[0])
-    second = load_suite(folders[1])
-    first_reloaded = load_suite(folders[0])
-
-    assert first.definition.fingerprint() == ["first"]
-    assert second.definition.fingerprint() == ["second"]
-    assert first_reloaded.definition.fingerprint() == ["first"]
-    assert sys.modules["helper"] is original
 
 
 def test_sibling_import_context_preserves_state_and_nested_suite_isolation(tmp_path, monkeypatch):

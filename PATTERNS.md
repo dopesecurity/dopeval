@@ -19,7 +19,7 @@ _Generated 2026-10-15. Stack: Python 3.11+; Pydantic 2; pytest; mypy strict. Con
 | External boundaries | JSON/filesystem codecs and isolated loading of user-owned Python suites | `src/dopeval/artifacts.py`, `src/dopeval/codecs.py`, `src/dopeval/suites.py` | `src/dopeval/artifacts.py`, `src/dopeval/codecs.py`, `src/dopeval/suites.py` |
 | CLI and reporting | Argument dispatch plus deterministic construction and rendering of reports | `src/dopeval/__main__.py`, `src/dopeval/inspect.py`, `src/dopeval/baseline_diff.py` | `src/dopeval/__main__.py`, `src/dopeval/inspect.py`, `src/dopeval/baseline_diff.py` |
 | User-authored suites | Imperative tests, executions, metrics, lifecycle hooks, fingerprint, and explicit split manifest | suite directories | `example/suite.py` |
-| Tests and contracts | Unit, lifecycle/integration, public API, distribution, and documentation contracts | `tests/` | `tests/test_run.py`, `tests/test_flows.py`, `tests/test_api.py`, `tests/test_distribution.py`, `tests/test_docs.py` |
+| Tests and contracts | Unit, lifecycle/integration, public API, and distribution contracts | `tests/` | `tests/test_run.py`, `tests/test_flows.py`, `tests/test_api.py`, `tests/test_distribution.py` |
 
 ## Golden examples (follow these)
 
@@ -58,7 +58,7 @@ _Generated 2026-10-15. Stack: Python 3.11+; Pydantic 2; pytest; mypy strict. Con
 ### CLI and reporting
 
 - **References:** `src/dopeval/__main__.py`, `src/dopeval/inspect.py` (`render_inventory`), `src/dopeval/baseline_diff.py` (`build_blocks`, `render_text`, `render_markdown`)
-- **Why canonical:** `__main__.py` limits itself to parsing and dispatch; inventory rendering is a deterministic function over validated inputs; baseline diff separates semantic blocks from text/Markdown renderers. CLI/distribution behavior is tested in `tests/test_distribution.py`, and documentation contracts in `tests/test_docs.py`.
+- **Why canonical:** `__main__.py` limits itself to parsing and dispatch; inventory rendering is a deterministic function over validated inputs; baseline diff separates semantic blocks from text/Markdown renderers. CLI and installed-package behavior are tested in `tests/test_main.py` and `tests/test_distribution.py`.
 - **Key idioms:** keep command parsing thin; route work to domain flows; make renderers return complete strings; separate report data construction from output formats when multiple formats exist; use stable ordering for user-reviewable output; map user-facing command failures to exit status deliberately.
 - **Caveat:** do not move flow logic into argparse handlers or mix printing into otherwise pure report builders.
 - **Confidence:** **high** — clear separation with command, rendering, and installed-entry-point coverage.
@@ -66,15 +66,15 @@ _Generated 2026-10-15. Stack: Python 3.11+; Pydantic 2; pytest; mypy strict. Con
 ### User-authored suites
 
 - **Reference:** `example/suite.py`
-- **Why canonical:** it is the complete documented suite and is structurally compared with the authoring guide by `tests/test_docs.py`; `tests/test_suites.py` verifies its manifest, direct callability, local expectations, and immutable result record.
+- **Why canonical:** it is the complete executable suite used by flow, CLI, inspection, artifact, and distribution tests.
 - **Key idioms:** one keyword-only `@dopeval.execution`; metric functions take `result` first and expectations as keyword-only inputs; each zero-argument `@dopeval.test` keeps its execution input and expected values local; `SPLITS` explicitly orders eval and holdout tests; `fingerprint()` returns stable source material.
 - **Caveat:** the example `run_fixture()` is intentionally a no-op teaching scaffold. Add it only when a suite has real shared setup/teardown, and retain the `try`/`finally` cleanup shape when it does.
 - **Confidence:** **high** — executable example, documentation equality test, and approved authoring reference.
 
 ### Tests and contracts
 
-- **References:** `tests/test_run.py`, `tests/test_metrics.py`; `tests/test_suites.py`, `tests/test_flows.py`; `tests/test_api.py`, `tests/test_distribution.py`, `tests/test_docs.py`
-- **Why canonical:** these form deliberate layers: runtime/domain unit contracts; suite-loading and end-to-end flow contracts; and public package/distribution/documentation contracts. The latest commit adds explicit API and built-distribution coverage rather than relying on source-only tests.
+- **References:** `tests/test_run.py`, `tests/test_metrics.py`; `tests/test_suites.py`, `tests/test_flows.py`; `tests/test_api.py`, `tests/test_distribution.py`
+- **Why canonical:** these form deliberate layers: runtime/domain unit contracts; suite-loading and end-to-end flow contracts; and public package/distribution contracts. API and built-distribution coverage remain explicit rather than relying on source-only tests.
 - **Key idioms:** assert full records or boundary payloads when schema matters; test success, invalid content, lifecycle cleanup, and replay; use temporary suite modules/files for loader behavior; keep installed-wheel and docs checks at the outer contract layer; pin exception classes/messages where they are user-visible compatibility.
 - **Caveat:** choose the narrowest layer that proves the contract; do not make every behavior an expensive distribution or flow test.
 - **Confidence:** **high** — broad direct coverage with distinct responsibilities.

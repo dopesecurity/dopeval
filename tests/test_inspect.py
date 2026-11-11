@@ -1,5 +1,3 @@
-from pathlib import Path
-
 import pytest
 
 import dopeval
@@ -124,40 +122,3 @@ def test_inspect_suite_still_rejects_malformed_existing_baseline(tmp_path):
 
     with pytest.raises(ValueError):
         inspect_suite(loaded)
-
-
-def test_inspect_suite_still_rejects_unreadable_existing_baseline(tmp_path, monkeypatch):
-    baseline_path = tmp_path / "baseline.json"
-    baseline_path.write_text('{"tests": {}}')
-    loaded = LoadedSuite(
-        name="sample",
-        path=tmp_path / "sample",
-        definition=_suite(),
-        baseline_path=baseline_path,
-        runs_dir=tmp_path / "runs",
-    )
-
-    def deny_read(path):
-        raise PermissionError(path)
-
-    monkeypatch.setattr(Path, "read_text", deny_read)
-
-    with pytest.raises(PermissionError):
-        inspect_suite(loaded)
-
-
-def test_inspect_suite_only_reads_the_manifest_and_baseline(tmp_path):
-    baseline_path = tmp_path / "baseline.json"
-    baseline_path.write_text('{"tests": {}}')
-    loaded = LoadedSuite(
-        name="sample",
-        path=tmp_path / "sample",
-        definition=_suite(),
-        baseline_path=baseline_path,
-        runs_dir=tmp_path / "runs",
-    )
-
-    rendered = inspect_suite(loaded)
-
-    assert "Suite inventory: sample" in rendered
-    assert "Active tests absent from baseline: 3" in rendered

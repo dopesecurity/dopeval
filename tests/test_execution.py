@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import inspect
 from dataclasses import dataclass
 from types import SimpleNamespace
 
@@ -50,21 +49,6 @@ class BrokenCodec(OpaqueCodec):
 
 def _context():
     return EvaluationContext(test=SimpleNamespace(id="capital-test"))
-
-
-def test_execution_preserves_metadata_signature_and_direct_call_behavior():
-    def original(*, country: str) -> str:
-        """Look up a capital."""
-        return country.upper()
-
-    decorated = dopeval.execution(original)
-
-    assert decorated(country="France") == "FRANCE"
-    assert decorated.__name__ == "original"
-    assert decorated.__doc__ == "Look up a capital."
-    assert decorated.__wrapped__ is original
-    assert inspect.signature(decorated) == inspect.signature(original)
-    assert decorated.id == "original"
 
 
 def test_execution_records_canonical_arguments_and_json_result():

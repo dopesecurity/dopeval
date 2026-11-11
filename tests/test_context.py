@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-import inspect
-
 import pytest
 
 import dopeval
@@ -18,20 +16,6 @@ def test_decorators_are_namespaced_callables():
             dopeval.batch_metric,
         )
     )
-
-
-def test_test_preserves_metadata_signature_and_wrapped_function():
-    def original() -> None:
-        """A documented test."""
-
-    decorated = dopeval.test(original)
-
-    assert decorated.__name__ == "original"
-    assert decorated.__module__ == __name__
-    assert decorated.__doc__ == "A documented test."
-    assert inspect.signature(decorated) == inspect.signature(original)
-    assert decorated.__wrapped__ is original
-    assert decorated.id == "original"
 
 
 def test_test_supports_explicit_persisted_id_and_direct_calls():

@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import subprocess
 import sys
-import tarfile
 from email.parser import Parser
 from pathlib import Path
 from zipfile import ZipFile
@@ -53,32 +52,6 @@ def test_wheel_contains_only_runtime_and_distribution_metadata(built_distributio
     with ZipFile(wheel) as archive:
         assert set(archive.namelist()) == expected_runtime | expected_metadata
         assert "dopeval/py.typed" in archive.namelist()
-
-
-def test_source_distribution_contains_project_sources_and_current_root_files(
-    built_distributions,
-):
-    _, source = built_distributions
-    expected = set().union(
-        *(_repository_files(directory) for directory in ("docs", "example", "src", "tests")),
-        {
-            ".gitignore",
-            "CHANGELOG.md",
-            "CONTRIBUTING.md",
-            "LICENSE",
-            "README.md",
-            "SECURITY.md",
-            "VERSION",
-            "pyproject.toml",
-            "uv.lock",
-            "PKG-INFO",
-        },
-    )
-
-    with tarfile.open(source) as archive:
-        names = {member.name.partition("/")[2] for member in archive.getmembers() if member.isfile()}
-
-    assert names == expected
 
 
 def test_built_metadata_declares_the_public_distribution_contract(

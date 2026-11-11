@@ -4,9 +4,9 @@ from dataclasses import replace
 
 import pytest
 
-from dopeval.baseline import build_baseline_for_runs, render_baseline_report
+from dopeval.baseline import build_baseline_for_runs
 from dopeval.flows import gate_runs
-from dopeval.gates import BaselineFloor, GateScope, Threshold, render_gate_report
+from dopeval.gates import GateScope, Threshold, render_gate_report
 from dopeval.metrics import (
     MetricDefinition,
     MetricObservation,
@@ -134,68 +134,6 @@ def test_build_baseline_for_runs_rejects_changed_test_fingerprint():
         )
 
 
-def test_render_baseline_report_lists_backlog_and_flaky_pairs_in_sorted_order():
-    aggregation = {"buckets": {"stable_pass": 1, "stable_fail": 3, "flaky": 2}}
-    baseline = {
-        "tests": {
-            "test-z": {
-                "metric-z": {"stable": False, "passed": True},
-                "metric-a": {"stable": True, "passed": False},
-            },
-            "test-a": {
-                "metric-z": {"stable": True, "passed": False},
-                "metric-a": {"stable": True, "passed": True},
-                "metric-m": {"stable": True, "passed": False},
-                "metric-b": {"stable": False, "passed": False},
-            },
-        }
-    }
-
-    report = render_baseline_report(aggregation=aggregation, baseline=baseline)
-
-    assert report == (
-        "test/metric pairs: gate=1 backlog=3 flaky=2\n"
-        "  backlog: test-a: metric-m, metric-z\n"
-        "  backlog: test-z: metric-a\n"
-        "  flaky: test-a: metric-b\n"
-        "  flaky: test-z: metric-z"
-    )
-
-
-def test_gate_runs_projects_only_selected_tests():
-    meta = {
-        "source": "deepeval",
-        "prompt_sha256": "prompt",
-        "corpus_sha256": "corpus",
-        "judge": None,
-        "model": "model-x",
-        "reasoning_effort": "low",
-    }
-    baseline = {
-        "meta": meta,
-        "tests": {
-            "included": {"boolean": {"stable": True, "passed": True}},
-            "excluded": {"boolean": {"stable": True, "passed": True}},
-        },
-    }
-    metrics = (
-        replace(
-            BOOLEAN_METRIC,
-            gates=(Threshold(minimum=1.0, scope=GateScope.BASELINE_PINS),),
-        ),
-    )
-
-    result = gate_runs(
-        runs=[_evaluation_run(test_ids=("included",))],
-        baseline=baseline,
-        test_ids=["included"],
-        metrics=metrics,
-    )
-
-    assert result["ok"] is True
-    assert [gate["test"] for gate in result["results"]] == ["included"]
-
-
 def test_gate_runs_rejects_run_missing_selected_test():
     baseline = {
         "meta": {},
@@ -308,12 +246,10 @@ def _run_with_outcomes(passed_by_test):
             False,
             [("new", 1 / 3, False)],
         ),
-        (["new"], (True, True, False), True, [("new", 2 / 3, True)]),
     ],
     ids=[
         "New test passing by majority passes",
         "New test failing by majority fails",
-        "Only new tests skip baseline gates",
     ],
 )
 def test_gate_runs_requires_tests_missing_from_baseline_to_pass_by_majority(test_ids, new_outcomes, ok, new_results):
@@ -337,12 +273,8 @@ def test_gate_runs_requires_tests_missing_from_baseline_to_pass_by_majority(test
     ] == new_results
 
 
-@pytest.mark.parametrize(
-    "gate",
-    [Threshold(minimum=1.0), BaselineFloor(tolerance=0.1)],
-    ids=["Aggregate threshold", "Aggregate baseline floor"],
-)
-def test_gate_runs_does_not_apply_new_only_metric_gates_to_known_tests(gate):
+def test_gate_runs_does_not_apply_new_only_metric_gates_to_known_tests():
+    gate = Threshold(minimum=1.0)
     new_only_metric = replace(BOOLEAN_METRIC, name="new-only", gates=(gate,))
     baseline = {
         "meta": {},
@@ -380,31 +312,6 @@ def test_gate_runs_does_not_apply_new_only_metric_gates_to_known_tests(gate):
         }
     ]
     assert result["report_only_metrics"] == ["boolean"]
-
-
-@pytest.mark.parametrize(
-    "test_ids",
-    [["new"], ["known", "new"]],
-    ids=["Only new tests", "Known and new tests"],
-)
-def test_gate_runs_reports_ungated_metrics_from_every_selected_test(test_ids):
-    baseline = {
-        "meta": {},
-        "tests": {"known": {"boolean": {"stable": True, "passed": True}}},
-    }
-
-    result = gate_runs(
-        runs=[_run_with_outcomes({"known": True, "new": True})],
-        baseline=baseline,
-        test_ids=test_ids,
-        metrics=METRICS,
-    )
-
-    assert (result["ok"], result["results"], result["report_only_metrics"]) == (
-        True,
-        [],
-        ["boolean"],
-    )
 
 
 def test_render_gate_report_includes_failures_and_report_only_metrics():

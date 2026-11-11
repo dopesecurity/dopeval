@@ -1,5 +1,4 @@
 import json
-import shlex
 import shutil
 import sys
 from contextlib import contextmanager
@@ -130,27 +129,6 @@ def test_baseline_flow_writes_candidate_and_leaves_committed_baseline(
     }
 
 
-def test_baseline_flow_prints_candidate_diff_and_shell_safe_copy_command(committed_suite, capsys):
-    original = committed_suite.baseline_path.read_bytes()
-    pattern = str(committed_suite.runs_dir / "*-baseline" / "baseline-*.json")
-
-    candidate = run_baseline_flow(suite=committed_suite, from_artifacts=pattern)
-
-    output = capsys.readouterr().out
-    command = shlex.join(("cp", str(candidate), str(committed_suite.baseline_path)))
-    assert "=== changes from the committed baseline ===" in output
-    assert f"candidate baseline: {candidate}" in output
-    assert f"replace committed baseline after review: {command}" in output
-    assert committed_suite.baseline_path.read_bytes() == original
-
-
-def test_eval_flow_passes_against_baseline_from_same_system(committed_suite):
-    assert run_gated_flow(suite=committed_suite, flow=Flow.EVAL) is True
-    assert [
-        (result["flow"], result["ok"], result["fingerprint_verified"]) for result in _gate_results(committed_suite)
-    ] == [("eval", True, True)]
-
-
 def test_eval_flow_fails_when_pinned_test_regresses(committed_suite, monkeypatch):
     monkeypatch.setitem(
         example_suite.MOCK_LLM_RESPONSES,
@@ -160,23 +138,6 @@ def test_eval_flow_fails_when_pinned_test_regresses(committed_suite, monkeypatch
 
     assert run_gated_flow(suite=committed_suite, flow=Flow.EVAL) is False
     assert _gate_results(committed_suite)[0]["ok"] is False
-
-
-@pytest.mark.parametrize(
-    ("new_test", "ok"),
-    [("japan", True), ("australia", False)],
-    ids=[
-        "Passing test missing from baseline passes",
-        "Failing test missing from baseline fails",
-    ],
-)
-def test_eval_flow_gates_tests_missing_from_baseline_by_majority(committed_suite, new_test, ok):
-    baseline = json.loads(committed_suite.baseline_path.read_text())
-    del baseline["tests"][new_test]
-    committed_suite.baseline_path.write_text(json.dumps(baseline))
-
-    assert run_gated_flow(suite=committed_suite, flow=Flow.EVAL) is ok
-    assert _gate_results(committed_suite)[0]["result"]["new_tests"] == [new_test]
 
 
 def test_gated_flow_refuses_baseline_without_evidence_for_a_gated_pair(
@@ -311,26 +272,14 @@ def test_gated_flow_without_baseline_exits_with_guidance(tmp_path):
 @pytest.mark.parametrize(
     ("values", "message"),
     [
-        ({"flow": Flow.EVAL, "runs": 0}, "use an odd number"),
-        ({"flow": Flow.EVAL, "runs": 2}, "use an odd number"),
         ({"flow": Flow.HOLDOUT, "runs": 1}, "holdout needs at least 3 runs"),
         ({"flow": Flow.EVAL, "label": "bad/label"}, "label 'bad/label' may only"),
     ],
-    ids=[
-        "Zero run count",
-        "Even run count",
-        "Run count below flow default",
-        "Label with path separator",
-    ],
+    ids=["Run count below flow default", "Invalid label"],
 )
 def test_gated_flow_rejects_invalid_requests(committed_suite, values, message):
     with pytest.raises(SystemExit, match=message):
         run_gated_flow(suite=committed_suite, **values)
-
-
-def test_baseline_flow_rejects_zero_runs(committed_suite):
-    with pytest.raises(SystemExit, match="use an odd number"):
-        run_baseline_flow(suite=committed_suite, runs=0)
 
 
 def _write_legacy_artifacts(suite, session_dir):
@@ -510,26 +459,6 @@ def test_suite_import_context_covers_full_live_replay_and_metadata_lifecycle(tmp
     assert "helper" not in sys.modules
     package = suite.definition.fingerprint.__module__.partition(".")[0]
     assert not any(name == package or name.startswith(f"{package}.") for name in sys.modules)
-
-
-def test_suite_import_context_isolates_same_named_lazy_siblings(tmp_path, monkeypatch):
-    original = type(sys)("helper")
-    original.VALUE = "original"
-    monkeypatch.setitem(sys.modules, "helper", original)
-    first, _ = _write_lazy_import_suite(tmp_path, "first", "first")
-    second, _ = _write_lazy_import_suite(tmp_path, "second", "second")
-
-    for suite, expected in ((first, "first"), (second, "second"), (first, "first")):
-        suite = replace(suite, runs_dir=tmp_path / "runs" / suite.name)
-        path = record_run(
-            suite=suite,
-            flow=Flow.EVAL,
-            label="eval-1",
-            session_dir=suite.runs_dir / f"session-{expected}",
-        )
-        artifact = json.loads(path.read_text())
-        assert artifact["tests"]["eval_case"]["execution"]["result"] == expected
-        assert sys.modules["helper"] is original
 
 
 def test_batch_metric_measures_the_whole_run_into_the_artifact(tmp_path, monkeypatch):

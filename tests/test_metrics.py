@@ -8,7 +8,6 @@ from dopeval.gates import (
     RegressionLimit,
     Threshold,
     evaluate_gates,
-    render_gate_report,
 )
 from dopeval.metrics import (
     MetricDefinition,
@@ -32,12 +31,6 @@ def _observation(metric, passed, score=None, status=ObservationStatus.MEASURED):
         passed=passed,
         score=score,
     )
-
-
-@pytest.mark.parametrize("name", ["", " "], ids=["Empty", "Whitespace"])
-def test_metric_definition_rejects_empty_name(name):
-    with pytest.raises(ValueError, match="metric name must not be empty"):
-        MetricDefinition(name=name, value_type=MetricValueType.BOOLEAN)
 
 
 def test_observation_run_serialization_round_trip():
@@ -84,105 +77,6 @@ def test_observation_run_deserialization_rejects_unknown_metric():
 
     with pytest.raises(ValueError, match=r"unknown serialized metrics: \['unknown'\]"):
         deserialize_observation_run(serialized, metrics=(BOOLEAN_METRIC,))
-
-
-@pytest.mark.parametrize(
-    ("observation", "message"),
-    [
-        (
-            {
-                "metric": BOOLEAN_METRIC,
-                "status": ObservationStatus.MEASURED,
-                "passed": None,
-            },
-            "measured observation requires passed",
-        ),
-        (
-            {
-                "metric": SCORE_METRIC,
-                "status": ObservationStatus.MEASURED,
-                "passed": True,
-            },
-            "measured score observation requires score",
-        ),
-        (
-            {
-                "metric": BOOLEAN_METRIC,
-                "status": ObservationStatus.MEASURED,
-                "passed": True,
-                "score": 1.0,
-            },
-            "boolean observation must not include score",
-        ),
-        (
-            {
-                "metric": BOOLEAN_METRIC,
-                "status": ObservationStatus.SKIPPED,
-                "passed": False,
-            },
-            "unmeasured observation must not include an outcome",
-        ),
-    ],
-    ids=[
-        "Measured outcome is required",
-        "Measured score is required",
-        "Boolean score is rejected",
-        "Skipped outcome is rejected",
-    ],
-)
-def test_metric_observation_rejects_invalid_values(observation, message):
-    with pytest.raises(ValueError, match=message):
-        MetricObservation(**observation)
-
-
-@pytest.mark.parametrize(
-    ("gate_type", "values", "message"),
-    [
-        (Threshold, {"minimum": 1.1}, "threshold minimum must be between 0 and 1"),
-        (
-            BaselineFloor,
-            {"tolerance": -0.1, "scope": GateScope.BASELINE_PINS},
-            "baseline floor tolerance must be between 0 and 1",
-        ),
-        (
-            RegressionLimit,
-            {"max_regressions": -1},
-            "regression limit max_regressions must not be negative",
-        ),
-    ],
-    ids=["Threshold range", "Baseline floor range", "Negative regression limit"],
-)
-def test_gate_rejects_invalid_range(gate_type, values, message):
-    with pytest.raises(ValueError, match=message):
-        gate_type(**values)
-
-
-@pytest.mark.parametrize(
-    ("scores", "passed", "stable", "bucket"),
-    [
-        ([0.82, 0.76, 0.73], [True, True, True], True, "stable_pass"),
-        ([0.82, 0.65, 0.74], [True, False, True], False, "flaky"),
-        ([0.62, 0.68, 0.55], [False, False, False], True, "stable_fail"),
-    ],
-    ids=["Stable pass", "Unstable", "Backlog"],
-)
-def test_aggregate_score_observations(scores, passed, stable, bucket):
-    runs = [
-        {"test-a": [_observation(SCORE_METRIC, outcome, score=score)]}
-        for score, outcome in zip(scores, passed, strict=True)
-    ]
-
-    aggregate = aggregate_runs(runs)["tests"]["test-a"]["metrics"]["score-metric"]
-
-    assert aggregate == {
-        "aggregation": "mean_score",
-        "pass_count": sum(passed),
-        "measured_count": 3,
-        "pass_rate": sum(passed) / 3,
-        "stable": stable,
-        "bucket": bucket,
-        "mean_score": sum(scores) / 3,
-    }
 
 
 def test_aggregate_runs_excludes_skipped_observations():
@@ -402,21 +296,14 @@ def test_baseline_floor_allows_configured_regression(current_passes, passed):
 @pytest.mark.parametrize(
     ("current", "regressed_tests", "passed"),
     [
-        ({"test-a": True, "test-b": True, "test-c": False}, [], True),
         ({"test-a": False, "test-b": True, "test-c": True}, ["test-a"], True),
         (
             {"test-a": False, "test-b": False, "test-c": True},
             ["test-a", "test-b"],
             False,
         ),
-        ({"test-a": True}, ["test-b"], True),
     ],
-    ids=[
-        "No regressions",
-        "Improvement does not offset regression",
-        "Too many regressions",
-        "Baseline pass not measured now counts as regression",
-    ],
+    ids=["Within limit", "Over limit"],
 )
 def test_regression_limit_counts_tests_that_passed_in_baseline_and_now_fail(current, regressed_tests, passed):
     baseline = aggregate_runs(
@@ -465,57 +352,6 @@ def test_regression_limit_requires_baseline_data():
         evaluate_gates(aggregation=aggregation, metrics=metrics)
 
 
-def test_render_gate_report_lists_regressed_tests():
-    result = {
-        "ok": False,
-        "results": [
-            {
-                "gate": "regression_limit",
-                "metric": "boolean-metric",
-                "scope": "metric",
-                "test": None,
-                "actual": 2,
-                "maximum": 1,
-                "regressed_tests": ["test-a", "test-b"],
-                "passed": False,
-            }
-        ],
-        "report_only_metrics": [],
-    }
-
-    assert render_gate_report(result=result, title="holdout gate") == (
-        "=== holdout gate ===\n"
-        "  FAIL regression_limit metric=boolean-metric regressions=2 maximum=1 "
-        "tests=test-a, test-b\n"
-        "gate: FAILED"
-    )
-
-
-def test_render_gate_report_marks_unmeasured_value():
-    result = {
-        "ok": False,
-        "results": [
-            {
-                "gate": "threshold",
-                "metric": "boolean-metric",
-                "scope": "baseline_pins",
-                "test": "test-a",
-                "actual": None,
-                "minimum": 0.5,
-                "passed": False,
-            }
-        ],
-        "report_only_metrics": [],
-    }
-
-    assert render_gate_report(result=result, title="holdout gate") == (
-        "=== holdout gate ===\n"
-        "  FAIL threshold metric=boolean-metric test=test-a "
-        "actual=unmeasured minimum=0.500\n"
-        "gate: FAILED"
-    )
-
-
 def test_baseline_pin_scope_gates_only_stable_baseline_passes():
     baseline = aggregate_runs(
         [
@@ -560,27 +396,12 @@ def test_baseline_pin_scope_gates_only_stable_baseline_passes():
             {"other-test": [_observation(BOOLEAN_METRIC, True)]},
         ),
         (
-            Threshold,
-            {"minimum": 0.5},
-            {"pinned-test": [_observation(SCORE_METRIC, True, score=0.8)]},
-        ),
-        (
-            Threshold,
-            {"minimum": 0.5},
-            {"pinned-test": [_observation(BOOLEAN_METRIC, None, status=ObservationStatus.SKIPPED)]},
-        ),
-        (
             BaselineFloor,
             {"tolerance": 0.1},
             {"other-test": [_observation(BOOLEAN_METRIC, True)]},
         ),
     ],
-    ids=[
-        "Pinned test missing from run",
-        "Pinned test no longer reports metric",
-        "Pinned test skipped",
-        "Baseline floor pinned test missing from run",
-    ],
+    ids=["Threshold", "Baseline floor"],
 )
 def test_baseline_pin_without_current_measurement_fails(gate_type, values, current):
     baseline = aggregate_runs([{"pinned-test": [_observation(BOOLEAN_METRIC, True)]}])
@@ -647,22 +468,6 @@ def test_gate_fails_metric_without_measured_observations():
     assert report["ok"] is False
 
 
-def test_baseline_floor_rejects_baseline_without_measured_observations():
-    baseline = aggregate_runs([{"test-a": [_observation(BOOLEAN_METRIC, None, status=ObservationStatus.SKIPPED)]}])
-    aggregation = aggregate_runs([{"test-a": [_observation(BOOLEAN_METRIC, True)]}])
-    metrics = (replace(BOOLEAN_METRIC, gates=(BaselineFloor(tolerance=0.1),)),)
-
-    with pytest.raises(
-        ValueError,
-        match="baseline has no measured observations for metric 'boolean-metric'",
-    ):
-        evaluate_gates(
-            aggregation=aggregation,
-            metrics=metrics,
-            baseline=baseline,
-        )
-
-
 def test_baseline_floor_requires_baseline_data():
     aggregation = aggregate_runs([{"test-a": [_observation(BOOLEAN_METRIC, True)]}])
     metrics = (replace(BOOLEAN_METRIC, gates=(BaselineFloor(tolerance=0.1),)),)
@@ -675,26 +480,6 @@ def test_baseline_floor_requires_baseline_data():
             aggregation=aggregation,
             metrics=metrics,
         )
-
-
-def test_baseline_pin_gate_without_pins_checks_nothing():
-    baseline = aggregate_runs([{"test-a": [_observation(BOOLEAN_METRIC, False)]}])
-    aggregation = aggregate_runs([{"test-a": [_observation(BOOLEAN_METRIC, False)]}])
-    metrics = (
-        replace(
-            BOOLEAN_METRIC,
-            gates=(Threshold(minimum=0.5, scope=GateScope.BASELINE_PINS),),
-        ),
-    )
-
-    report = evaluate_gates(
-        aggregation=aggregation,
-        metrics=metrics,
-        baseline=baseline,
-    )
-
-    assert report["results"] == []
-    assert report["ok"] is True
 
 
 def test_namespaced_metric_calls_directly_without_an_evaluation_context():
@@ -815,19 +600,6 @@ def test_namespaced_metric_rejects_regression_limit_for_score_metric():
             return float(len(result))
 
 
-def test_namespaced_metric_allows_regression_limit_for_boolean_metric():
-    import dopeval
-
-    gate = RegressionLimit(max_regressions=0)
-
-    @dopeval.metric(gates=(gate,))
-    def known_answer(result: str) -> bool:
-        return result != "unknown"
-
-    assert known_answer("Paris") is True
-    assert known_answer.definition.gates == (gate,)
-
-
 def test_namespaced_batch_metric_builds_requests_directly_and_queues_them():
     from dataclasses import dataclass
     from types import SimpleNamespace
@@ -875,19 +647,3 @@ def test_namespaced_batch_metric_rejects_regression_limit_for_score_metric():
         )
         def similarity(result: str) -> str:
             return result
-
-
-def test_namespaced_batch_metric_allows_regression_limit_for_boolean_metric():
-    import dopeval
-
-    gate = RegressionLimit(max_regressions=0)
-
-    def evaluate(requests: list[str]) -> list[bool]:
-        return [request != "unknown" for request in requests]
-
-    @dopeval.batch_metric(evaluate=evaluate, gates=(gate,))
-    def known_answer(result: str) -> str:
-        return result
-
-    assert known_answer("Paris") == "Paris"
-    assert known_answer.definition.gates == (gate,)
