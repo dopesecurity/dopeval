@@ -1,16 +1,11 @@
 import json
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 
 import pytest
 
 import dopeval
 from dopeval.artifacts import load_artifacts, write_artifact
-from dopeval.run import (
-    RunTiming,
-    build_run_artifact,
-    evaluation_run_from_artifact,
-    run_tests,
-)
+from dopeval.run import build_run_artifact, evaluation_run_from_artifact, run_tests
 from dopeval.suites import RunEnvironment
 
 
@@ -69,25 +64,13 @@ def test_imperative_artifact_round_trip_uses_test_centred_schema():
     def france() -> None:
         exact(lookup(country="France"), expected="Paris")
 
-    timing = RunTiming(
-        mode="live",
-        total_duration_seconds=1.5,
-        test_phase_duration_seconds=0.5,
-        batch_metric_durations_seconds={"judge:exact": 0.75},
-    )
-    run = replace(run_tests(tests=(france,), prompt_sha256="prompt"), timing=timing)
+    run = run_tests(tests=(france,), prompt_sha256="prompt")
     artifact = build_run_artifact(
         label="eval-1",
         started_at="2026-10-11T00:00:00Z",
         run=run,
     )
 
-    assert artifact["timing"] == {
-        "mode": "live",
-        "total_duration_seconds": 1.5,
-        "test_phase_duration_seconds": 0.5,
-        "batch_metric_durations_seconds": {"judge:exact": 0.75},
-    }
     assert "observations" not in artifact
     assert artifact["tests"]["france"]["execution"] == {
         "name": "lookup",
@@ -106,60 +89,6 @@ def test_imperative_artifact_round_trip_uses_test_centred_schema():
         )
         == serialized
     )
-
-
-def test_imperative_artifact_without_timing_remains_backward_compatible():
-    @dopeval.execution
-    def execute(*, value: str) -> str:
-        return value
-
-    @dopeval.metric()
-    def measured(result: str) -> bool:
-        return bool(result)
-
-    @dopeval.test
-    def example() -> None:
-        measured(execute(value="yes"))
-
-    run = run_tests(tests=(example,))
-    artifact = build_run_artifact(label="eval-1", started_at="2026-10-11T00:00:00Z", run=run)
-    del artifact["timing"]
-
-    restored = evaluation_run_from_artifact(artifact=artifact, metrics=(measured.definition,))
-
-    assert restored == replace(run, timing=None)
-
-
-@pytest.mark.parametrize(
-    ("field", "value"),
-    [
-        ("total_duration_seconds", -1.0),
-        ("test_phase_duration_seconds", float("inf")),
-        ("batch_metric_durations_seconds", {"measured": True}),
-    ],
-)
-def test_imperative_artifact_rejects_invalid_timing(field, value):
-    @dopeval.execution
-    def execute(*, value: str) -> str:
-        return value
-
-    @dopeval.metric()
-    def measured(result: str) -> bool:
-        return bool(result)
-
-    @dopeval.test
-    def example() -> None:
-        measured(execute(value="yes"))
-
-    artifact = build_run_artifact(
-        label="eval-1",
-        started_at="2026-10-11T00:00:00Z",
-        run=run_tests(tests=(example,)),
-    )
-    artifact["timing"][field] = value
-
-    with pytest.raises(ValueError, match="invalid run timing"):
-        evaluation_run_from_artifact(artifact=artifact, metrics=(measured.definition,))
 
 
 @dataclass(frozen=True)

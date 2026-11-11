@@ -35,6 +35,7 @@ from dopeval.run import (
     aggregate_runs,
     build_run_artifact,
     execute_repeated_runs,
+    format_elapsed,
     run_tests,
     shared_run_environment,
 )
@@ -49,7 +50,6 @@ from dopeval.suites import (
 
 _LABEL = re.compile(r"^[A-Za-z0-9_.-]+$")
 GATE_RESULT_FILE = "gate-result.json"
-SESSION_RESULT_FILE = "session-result.json"
 CANDIDATE_FILE = "baseline.json"
 
 
@@ -81,28 +81,6 @@ FLOW_POLICIES = {
     Flow.HOLDOUT: FlowPolicy(split=Split.HOLDOUT, default_runs=3, gated=True),
     Flow.BASELINE: FlowPolicy(split=None, default_runs=5, gated=False),
 }
-
-
-def _utc_now() -> str:
-    return datetime.now(timezone.utc).isoformat()
-
-
-def _run_timing_summary(runs: list[EvaluationRun]) -> list[dict[str, Any]]:
-    return [
-        {
-            "run": number,
-            "mode": run.timing.mode,
-            "total_duration_seconds": run.timing.total_duration_seconds,
-            "test_phase_duration_seconds": run.timing.test_phase_duration_seconds,
-            "batch_metric_durations_seconds": (run.timing.batch_metric_durations_seconds),
-        }
-        for number, run in enumerate(runs, start=1)
-        if run.timing is not None
-    ]
-
-
-def _duration_text(seconds: float) -> str:
-    return f"{seconds:.0f}s" if seconds < 90 else f"{seconds / 60:.1f} min"
 
 
 def _metric_definitions(runs: list[EvaluationRun]) -> tuple[MetricDefinition, ...]:
@@ -505,8 +483,6 @@ def run_gated_flow(
             on a test the baseline records but the baseline has no evidence for
             that metric.
     """
-    command_started_at = _utc_now()
-    command_started = time.monotonic()
     if not FLOW_POLICIES[flow].gated:
         raise ValueError(f"{flow.value} is not a gated flow")
     run_count = FLOW_POLICIES[flow].default_runs if runs is None else runs
@@ -520,6 +496,7 @@ def run_gated_flow(
     baseline = json.loads(suite.baseline_path.read_text())
     selected_ids = _gate_test_ids(suite=suite, flow=flow)
     session_dir = _new_session_dir(suite=suite, flow=flow, label=label)
+    started = time.monotonic()
 
     if from_artifacts is None:
         pattern, evaluation_runs = record_runs(
@@ -576,18 +553,12 @@ def run_gated_flow(
             "was accepted — regressions may be expected)"
         )
     print(f"\n{render_gate_report(result=result, title=f'{flow.value} gate')}")
-    command_finished_at = _utc_now()
-    command_duration = time.monotonic() - command_started
     path = write_artifact(
         runs_dir=suite.runs_dir,
         path=session_dir / GATE_RESULT_FILE,
         artifact={
             "suite": suite.name,
             "flow": flow.value,
-            "started_at": command_started_at,
-            "finished_at": command_finished_at,
-            "duration_seconds": command_duration,
-            "run_timings": _run_timing_summary(evaluation_runs),
             "ok": result["ok"],
             "fingerprint_verified": fingerprint_verified,
             "source_artifacts": pattern,
@@ -597,7 +568,7 @@ def run_gated_flow(
         },
     )
     print(f"wrote {path}")
-    print(f"overall time: {_duration_text(command_duration)}")
+    print(f"overall time: {format_elapsed(started=started)}")
     return cast(bool, result["ok"])
 
 
@@ -617,11 +588,10 @@ def run_baseline_flow(
         The candidate baseline path, ``<session>/baseline.json``.
     """
     flow = Flow.BASELINE
-    command_started_at = _utc_now()
-    command_started = time.monotonic()
     run_count = FLOW_POLICIES[flow].default_runs if runs is None else runs
     _check_run_count(flow=flow, runs=run_count)
     session_dir = _new_session_dir(suite=suite, flow=flow, label=label)
+    started = time.monotonic()
 
     if from_artifacts is None:
         pattern, evaluation_runs = record_runs(
@@ -668,23 +638,5 @@ def run_baseline_flow(
     print(f"\ncandidate baseline: {path}")
     copy_command = shlex.join(("cp", str(path), str(suite.baseline_path)))
     print(f"replace committed baseline after review: {copy_command}")
-    command_finished_at = _utc_now()
-    command_duration = time.monotonic() - command_started
-    session_result = session_dir / SESSION_RESULT_FILE
-    write_artifact(
-        runs_dir=suite.runs_dir,
-        path=session_result,
-        artifact={
-            "suite": suite.name,
-            "flow": flow.value,
-            "started_at": command_started_at,
-            "finished_at": command_finished_at,
-            "duration_seconds": command_duration,
-            "source_artifacts": pattern,
-            "candidate": str(path),
-            "run_timings": _run_timing_summary(evaluation_runs),
-        },
-    )
-    print(f"wrote {session_result}")
-    print(f"overall time: {_duration_text(command_duration)}")
+    print(f"overall time: {format_elapsed(started=started)}")
     return path

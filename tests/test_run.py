@@ -7,7 +7,7 @@ import pytest
 import dopeval
 from dopeval.context import ExecutionRecord, MeasurementCall, active_context
 from dopeval.metrics import ObservationStatus
-from dopeval.run import RunTiming, run_tests
+from dopeval.run import run_tests
 
 
 @dataclass(frozen=True)
@@ -38,54 +38,6 @@ def test_run_records_execution_measurements_observations_and_fingerprint():
     assert run.measurements == {"france": (MeasurementCall("exact_match", {"expected": "Paris"}),)}
     assert run.observations["france"][0].passed is True
     assert len(run.test_fingerprints["france"]) == 64
-
-
-def test_run_records_framework_phase_and_batch_metric_timings():
-    readings = iter((0.0, 1.0, 4.0, 5.0, 8.0, 10.0))
-
-    def evaluate(requests: list[str]) -> list[bool]:
-        return [request == "Paris" for request in requests]
-
-    @dopeval.batch_metric(evaluate=evaluate, id="judge:capital")
-    def judged(result: str) -> str:
-        return result
-
-    @dopeval.test
-    def france() -> None:
-        result = lookup(country="France")
-        exact_match(result, expected="Paris")
-        judged(result)
-
-    run = run_tests(tests=(france,), monotonic=lambda: next(readings))
-
-    assert run.timing == RunTiming(
-        mode="live",
-        total_duration_seconds=10.0,
-        test_phase_duration_seconds=3.0,
-        batch_metric_durations_seconds={"judge:capital": 3.0},
-    )
-
-
-def test_replay_timing_describes_remeasurement_not_original_execution():
-    @dopeval.test
-    def france() -> None:
-        exact_match(lookup(country="France"), expected="Paris")
-
-    live = run_tests(tests=(france,))
-    readings = iter((10.0, 11.0, 13.0, 15.0))
-
-    replay = run_tests(
-        tests=(france,),
-        replay_artifact=_artifact_for(live),
-        monotonic=lambda: next(readings),
-    )
-
-    assert replay.timing == RunTiming(
-        mode="replay",
-        total_duration_seconds=5.0,
-        test_phase_duration_seconds=2.0,
-        batch_metric_durations_seconds={},
-    )
 
 
 def test_ordinary_metric_defaults_are_canonical_in_measurement_trace():

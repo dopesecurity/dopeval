@@ -1,6 +1,5 @@
 import hashlib
 import json
-import math
 import multiprocessing
 import time
 from collections import Counter
@@ -8,7 +7,7 @@ from collections.abc import Callable
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from dataclasses import dataclass
 from statistics import fmean
-from typing import Any, Literal, TypeVar, cast
+from typing import Any, TypeVar, cast
 
 from dopeval.context import (
     DeferredMetric,
@@ -38,16 +37,6 @@ RunResult = TypeVar("RunResult")
 
 
 @dataclass(frozen=True)
-class RunTiming:
-    """Monotonic durations measured while producing one evaluation run."""
-
-    mode: Literal["live", "replay"]
-    total_duration_seconds: float
-    test_phase_duration_seconds: float
-    batch_metric_durations_seconds: dict[str, float]
-
-
-@dataclass(frozen=True)
 class EvaluationRun:
     """The measured observations from one run and the environment it ran in.
 
@@ -58,8 +47,6 @@ class EvaluationRun:
             with, or ``None`` for artifacts that predate it.
         corpus_sha256: Hash of the test corpus the run was recorded with, or
             ``None`` for artifacts that predate it.
-        timing: Durations for the live run or replay measurement pass, or
-            ``None`` for artifacts that predate persisted timing.
     """
 
     observations: ObservationRun
@@ -69,7 +56,6 @@ class EvaluationRun:
     executions: dict[str, ExecutionRecord] | None = None
     measurements: dict[str, tuple[MeasurementCall, ...]] | None = None
     test_fingerprints: dict[str, str] | None = None
-    timing: RunTiming | None = None
 
 
 def _test_fingerprint(
@@ -114,17 +100,10 @@ def _drain_batch_queues(
     *,
     queues: dict[BatchMetricDefinition[..., Any, Any], list[DeferredMetric]],
     observations: ObservationRun,
-    monotonic: Callable[[], float],
-) -> dict[str, float]:
-    durations = {}
+) -> None:
     for metric, deferred in queues.items():
-        requests = [item.request for item in deferred]
         try:
-            started = monotonic()
-            try:
-                outcomes = metric.evaluate(requests)
-            finally:
-                durations[metric.id] = monotonic() - started
+            outcomes = metric.evaluate([item.request for item in deferred])
             if not isinstance(outcomes, list) or len(outcomes) != len(deferred):
                 raise ValueError(f"batch metric {metric.id!r} must return {len(deferred)} outcomes, one per request")
         except Exception as error:
@@ -133,7 +112,6 @@ def _drain_batch_queues(
             batch_observations = [_outcome(metric.definition, metric.threshold, outcome) for outcome in outcomes]
         for item, observation in zip(deferred, batch_observations, strict=True):
             observations[item.test_id].append(observation)
-    return durations
 
 
 def run_tests(
@@ -143,14 +121,12 @@ def run_tests(
     prompt_sha256: str | None = None,
     replay_artifact: dict[str, Any] | None = None,
     on_test_start: Callable[[str], None] | None = None,
-    monotonic: Callable[[], float] = time.monotonic,
 ) -> EvaluationRun:
     """Run imperative tests live or remeasure their recorded executions.
 
     Replay compares only each current execution call's persisted ID and canonical
     arguments. Current metric calls and expectations are measured afresh.
     """
-    run_started = monotonic()
     ids = [test.id for test in tests]
     duplicates = sorted({test_id for test_id in ids if ids.count(test_id) > 1})
     if duplicates:
@@ -161,7 +137,6 @@ def run_tests(
     executions: dict[str, ExecutionRecord] = {}
     measurements: dict[str, tuple[MeasurementCall, ...]] = {}
     definitions: dict[str, object] = {}
-    test_phase_started = monotonic()
     for test in tests:
         if on_test_start is not None:
             on_test_start(test.id)
@@ -184,12 +159,7 @@ def run_tests(
         executions[test.id] = context.execution
         measurements[test.id] = tuple(context.measurements)
         observations[test.id] = context.observations
-    test_phase_duration = monotonic() - test_phase_started
-    batch_metric_durations = _drain_batch_queues(
-        queues=queues,
-        observations=observations,
-        monotonic=monotonic,
-    )
+    _drain_batch_queues(queues=queues, observations=observations)
     empty = [test_id for test_id, values in observations.items() if not values]
     if empty:
         raise RuntimeError(f"tests produced no metric observations: {empty}")
@@ -208,12 +178,6 @@ def run_tests(
         executions=executions,
         measurements=measurements,
         test_fingerprints=fingerprints,
-        timing=RunTiming(
-            mode="replay" if replay_artifact is not None else "live",
-            total_duration_seconds=monotonic() - run_started,
-            test_phase_duration_seconds=test_phase_duration,
-            batch_metric_durations_seconds=batch_metric_durations,
-        ),
     )
 
 
@@ -402,7 +366,6 @@ def build_run_artifact(
         "corpus_sha256",
         "tests",
         "observations",
-        "timing",
     }
     collisions = standard_fields.intersection(details)
     if collisions:
@@ -424,57 +387,13 @@ def build_run_artifact(
         **details,
         "tests": _serialize_test_runs(run),
     }
-    if run.timing is not None:
-        artifact["timing"] = _serialize_run_timing(run.timing)
     if corpus_sha256 is not None:
         artifact["corpus_sha256"] = corpus_sha256
     return artifact
 
 
-def _serialize_run_timing(timing: RunTiming) -> dict[str, Any]:
-    return {
-        "mode": timing.mode,
-        "total_duration_seconds": timing.total_duration_seconds,
-        "test_phase_duration_seconds": timing.test_phase_duration_seconds,
-        "batch_metric_durations_seconds": timing.batch_metric_durations_seconds,
-    }
-
-
-def _valid_duration(value: Any) -> bool:
-    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value) and value >= 0
-
-
-def _run_timing_from_artifact(artifact: dict[str, Any]) -> RunTiming | None:
-    value = artifact.get("timing")
-    if value is None:
-        return None
-    try:
-        mode = value["mode"]
-        total = value["total_duration_seconds"]
-        test_phase = value["test_phase_duration_seconds"]
-        batch_metrics = value["batch_metric_durations_seconds"]
-    except (KeyError, TypeError) as error:
-        raise ValueError("artifact has invalid run timing") from error
-    if (
-        mode not in ("live", "replay")
-        or not _valid_duration(total)
-        or not _valid_duration(test_phase)
-        or not isinstance(batch_metrics, dict)
-        or any(
-            not isinstance(metric_id, str) or not _valid_duration(duration)
-            for metric_id, duration in batch_metrics.items()
-        )
-    ):
-        raise ValueError("artifact has invalid run timing")
-    return RunTiming(
-        mode=mode,
-        total_duration_seconds=float(total),
-        test_phase_duration_seconds=float(test_phase),
-        batch_metric_durations_seconds={metric_id: float(duration) for metric_id, duration in batch_metrics.items()},
-    )
-
-
 def _validate_serialized_test(*, test_id: str, record: Any, observations: list[MetricObservation]) -> None:
+
     if not isinstance(record, dict):
         raise ValueError(f"artifact test {test_id!r} must be an object")
     execution = record.get("execution")
@@ -552,7 +471,6 @@ def _imperative_run_from_artifact(*, artifact: dict[str, Any], metrics: tuple[Me
         executions=executions,
         measurements=measurements,
         test_fingerprints=fingerprints,
-        timing=_run_timing_from_artifact(artifact),
     )
 
 

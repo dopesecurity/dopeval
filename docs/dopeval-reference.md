@@ -58,38 +58,9 @@ Each executing flow writes to the suite's conventional runs directory:
 For a suite directly under a directory named `suites`, the runs directory is
 the sibling `<parent-of-suites>/runs/<suite-name>`. Otherwise it is
 `<suite-parent>/runs/<suite-name>`. The directory contains one JSON artifact
-per run and `gate-result.json` for eval/holdout, or a candidate `baseline.json`
-and `session-result.json` for baseline. The committed baseline is
-`<suite-directory>/baseline.json`; run artifacts should be git-ignored.
-
-### Timing fields
-
-Every new run artifact has a `timing` object:
-
-```json
-{
-  "mode": "live",
-  "total_duration_seconds": 42.5,
-  "test_phase_duration_seconds": 12.0,
-  "batch_metric_durations_seconds": {
-    "judge:correctness": 30.0
-  }
-}
-```
-
-Durations use a monotonic clock. `test_phase_duration_seconds` covers the
-initial loop that executes tests, ordinary metrics, and batch request builders;
-it is deliberately not named pure execution time. Each batch duration measures
-one invocation of that persisted metric's evaluator over all queued requests.
-`total_duration_seconds` covers the complete `run_tests` measurement pass.
-Artifacts written before these fields remain readable and expose no run timing.
-
-`gate-result.json` records command-level `started_at` and `finished_at` UTC
-timestamps, monotonic `duration_seconds`, and a `run_timings` summary. Baseline
-writes the same command and per-run fields to `session-result.json`; timing is
-not added to the candidate baseline because that file may be committed as
-historical quality evidence. Command duration runs from flow entry until its
-result is ready to persist, excluding the result artifact's own write.
+per run and either `gate-result.json` or a candidate `baseline.json`. The
+committed baseline is `<suite-directory>/baseline.json`; run artifacts should
+be git-ignored.
 
 ## Public authoring API
 
@@ -304,12 +275,6 @@ persisted execution ID and canonical arguments; dopeval decodes and returns the
 recorded result. Current metric calls then run normally. Metrics and expectation
 arguments may be added, removed, or changed because stored metric calls and
 observations are not replay inputs.
-
-Persisted source timing continues to describe the original source artifact.
-A newly written replay artifact or flow summary records the current
-remeasurement cost with `timing.mode` set to `replay`; it does not copy the old
-live duration or imply that the system-under-test execution ran again. Parsing
-an artifact directly preserves its stored timing unchanged.
 
 A test fingerprint covers test ID, execution ID and arguments, and the ordered
 measurement trace. It excludes execution results, metric outcomes, splits,

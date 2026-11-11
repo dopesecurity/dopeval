@@ -8,5 +8,5 @@ All notable changes to dopeval are documented in this file.
 - Added equivalent `dopeval` and `python -m dopeval` command forms for inspection, evaluation, holdout, baseline creation, and baseline comparison.
 - Added strict inline typing for the supported Python API and custom result-codec protocol.
 - Added standalone user and contributor documentation, including optional DeepEval evaluator and guarded prompt-improvement guidance.
-- Preserved existing suite, baseline, artifact, replay, exception, ordering, and timing compatibility, including reads of pre-timing artifacts.
+- Preserved existing suite, baseline, artifact, replay, exception, and ordering compatibility.
 - Added reproducible formatting, linting, strict type-checking, test, distribution, and installed-wheel verification across supported Python versions.

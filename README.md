@@ -117,10 +117,9 @@ evidence is acceptable.
    the system again.
 
 Suites support ordinary and deferred batch metrics, custom result codecs,
-run-level fixtures, deterministic fingerprints, JSON artifacts, semantic
-baseline diffs, timing data, and legacy pre-timing artifact reads. Both
-`dopeval ...` and `python -m dopeval ...` are supported; project-local
-`uv run dopeval` is the recommended form.
+run-level fixtures, deterministic fingerprints, JSON artifacts, and semantic
+baseline diffs. Both `dopeval ...` and `python -m dopeval ...` are supported;
+project-local `uv run dopeval` is the recommended form.
 
 The supported Python surface is:
 

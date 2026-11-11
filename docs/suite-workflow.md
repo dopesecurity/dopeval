@@ -52,12 +52,9 @@ the complete optimization objective rather than a subset of it.
 When a gate fails, inspect the suite's conventional
 `runs/<suite-name>/.../gate-result.json` and associated run artifacts. For a
 suite directly under a directory named `suites`, `runs/` is a sibling of that
-parent; otherwise it is a sibling of the suite directory. The gate result
-includes UTC command timestamps and duration plus each run's total, initial
-test phase, and per-batch-metric evaluator durations. The batch timings make
-slow semantic judge waves visible without suite-specific instrumentation.
-Determine whether the result is a system change, a measurement error, or
-expected baseline backlog before making another change.
+parent; otherwise it is a sibling of the suite directory. Determine whether the
+result is a system change, a measurement error, or expected baseline backlog
+before making another change.
 
 ## Run the independent holdout check
 
@@ -88,11 +85,6 @@ result. Run counts must be odd and cannot be lower than either flow's default.
 The command writes a candidate baseline and semantic diff under the suite's
 conventional runs directory; it leaves the committed `baseline.json` in the
 suite directory unchanged.
-
-The command also writes `session-result.json` beside the candidate. It contains
-UTC command timestamps, the monotonic command duration, and per-run timing
-summaries. This ephemeral timing stays out of the candidate `baseline.json`,
-which may be committed as accepted quality evidence.
 
 Create a candidate when accepted changes affect the system, tests, metrics, or
 recorded evidence. Moving an otherwise unchanged test between eval and holdout
@@ -127,9 +119,7 @@ Replay invokes the current tests and runs their current metrics against each
 saved execution result. It substitutes the recorded result instead of calling
 the underlying system. Provenance checks still apply: the execution ID and
 canonical arguments must match, while current metrics and expectation arguments
-may differ. Replay timing measures this current remeasurement pass and is
-marked `mode: replay`; the original artifact's `mode: live` timing continues to
-describe its original execution and is not presented as newly executed work.
+may differ.
 
 Replay writes another candidate baseline. Review its semantic diff and replace
 the committed baseline manually in the same way as a live candidate.

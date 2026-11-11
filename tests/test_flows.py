@@ -10,9 +10,7 @@ from pathlib import Path
 import pytest
 
 import dopeval
-import dopeval.flows as flow_module
 from dopeval.flows import (
-    SESSION_RESULT_FILE,
     Flow,
     _load_runs,
     record_run,
@@ -61,56 +59,6 @@ def committed_suite(suite_and_session):
 
 def _gate_results(suite):
     return [json.loads(path.read_text()) for path in sorted(suite.runs_dir.glob("*/gate-result.json"))]
-
-
-@pytest.mark.parametrize("flow", [Flow.EVAL, Flow.HOLDOUT])
-def test_gated_flow_persists_command_and_per_run_timings(committed_suite, monkeypatch, flow):
-    pattern = str(committed_suite.runs_dir / "*-baseline" / "baseline-*.json")
-    timestamps = iter(("2026-10-11T00:00:00+00:00", "2026-10-11T00:00:07+00:00"))
-    monotonic = iter((20.0, 27.0))
-    monkeypatch.setattr(flow_module, "_utc_now", lambda: next(timestamps))
-    monkeypatch.setattr(flow_module.time, "monotonic", lambda: next(monotonic))
-
-    assert run_gated_flow(
-        suite=committed_suite,
-        flow=flow,
-        from_artifacts=pattern,
-    )
-
-    result = _gate_results(committed_suite)[0]
-    assert (
-        result["started_at"],
-        result["finished_at"],
-        result["duration_seconds"],
-    ) == (
-        "2026-10-11T00:00:00+00:00",
-        "2026-10-11T00:00:07+00:00",
-        7.0,
-    )
-    assert len(result["run_timings"]) == 5
-    assert {timing["mode"] for timing in result["run_timings"]} == {"replay"}
-    assert all("batch_metric_durations_seconds" in timing for timing in result["run_timings"])
-
-
-def test_baseline_flow_writes_timed_session_result_without_changing_candidate_schema(suite_and_session, monkeypatch):
-    suite, session_dir = suite_and_session
-    pattern = str(session_dir / "baseline-*.json")
-    timestamps = iter(("2026-10-11T01:00:00+00:00", "2026-10-11T01:00:09+00:00"))
-    monotonic = iter((30.0, 39.0))
-    monkeypatch.setattr(flow_module, "_utc_now", lambda: next(timestamps))
-    monkeypatch.setattr(flow_module.time, "monotonic", lambda: next(monotonic))
-
-    candidate_path = run_baseline_flow(suite=suite, from_artifacts=pattern)
-
-    candidate = json.loads(candidate_path.read_text())
-    result = json.loads((candidate_path.parent / SESSION_RESULT_FILE).read_text())
-    assert "timing" not in candidate["meta"]
-    assert "duration_seconds" not in candidate["meta"]
-    assert result["duration_seconds"] == 9.0
-    assert result["started_at"].endswith("+00:00")
-    assert result["finished_at"].endswith("+00:00")
-    assert len(result["run_timings"]) == 5
-    assert {timing["mode"] for timing in result["run_timings"]} == {"replay"}
 
 
 def test_fixture_teardown_runs_when_a_test_fails(tmp_path):
