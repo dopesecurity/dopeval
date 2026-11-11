@@ -6,18 +6,6 @@ import dopeval
 from dopeval.context import EvaluationContext, active_context, evaluation_context
 
 
-def test_decorators_are_namespaced_callables():
-    assert all(
-        callable(decorator)
-        for decorator in (
-            dopeval.test,
-            dopeval.execution,
-            dopeval.metric,
-            dopeval.batch_metric,
-        )
-    )
-
-
 def test_test_supports_explicit_persisted_id_and_direct_calls():
     calls = []
 

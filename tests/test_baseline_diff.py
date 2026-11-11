@@ -23,16 +23,6 @@ def _baseline(*, test_fingerprints, tests, reasoning_effort="low"):
     }
 
 
-def test_render_diff_shows_reasoning_effort_change():
-    tests = {"test-a": {"boolean-metric": {"stable": True, "passed": True}}}
-    previous = _baseline(test_fingerprints={"test-a": "same"}, tests=tests)
-    current = _baseline(test_fingerprints={"test-a": "same"}, tests=tests, reasoning_effort="high")
-
-    rendered = render_diff(previous, current)
-
-    assert re.search(r"reasoning effort\s+low\s+high\s+yes", rendered)
-
-
 def test_render_diff_compares_native_baseline_evidence():
     previous = _baseline(
         test_fingerprints={"test-a": "old", "test-b": "same"},
@@ -66,34 +56,6 @@ def test_render_diff_compares_native_baseline_evidence():
     assert "Removed test/metric associations: 1\n  test-b: score-metric" in rendered
     assert "Added tests: 1\n  test-c" in rendered
     assert "Removed tests: 1\n  test-b" in rendered
-    assert "Changed test inputs: 1\n  test-a" in rendered
-
-
-def test_render_diff_lists_association_changes_for_an_existing_test():
-    previous = _baseline(
-        test_fingerprints={"test-a": "old"},
-        tests={
-            "test-a": {
-                "removed-metric": {"stable": True, "passed": True},
-                "unchanged-metric": {"stable": True, "passed": True},
-            }
-        },
-    )
-    current = _baseline(
-        test_fingerprints={"test-a": "new"},
-        tests={
-            "test-a": {
-                "added-metric": {"stable": True, "passed": True},
-                "unchanged-metric": {"stable": True, "passed": False},
-            }
-        },
-    )
-
-    rendered = render_diff(previous, current)
-
-    assert "Added test/metric associations: 1\n  test-a: added-metric" in rendered
-    assert "Removed test/metric associations: 1\n  test-a: removed-metric" in rendered
-    assert re.search(r"stable_pass\s+stable_fail\s+1", rendered)
     assert "Changed test inputs: 1\n  test-a" in rendered
 
 

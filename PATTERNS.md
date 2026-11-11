@@ -13,20 +13,20 @@ _Generated 2026-10-15. Stack: Python 3.11+; Pydantic 2; pytest; mypy strict. Con
 
 | Type | What it is | Lives in | Representative paths |
 |---|---|---|---|
-| Public API and extension contracts | Supported authoring exports and protocols implemented by users | `src/dopeval/` | `src/dopeval/__init__.py`, `src/dopeval/codecs.py`, `tests/test_api.py` |
+| Public API and extension contracts | Supported authoring exports and protocols implemented by users | `src/dopeval/` | `src/dopeval/__init__.py`, `src/dopeval/codecs.py` |
 | Domain records and invariants | Typed, mostly immutable evaluation values with construction-time consistency checks | `src/dopeval/metrics.py`, `src/dopeval/gates.py`, `src/dopeval/suites.py` | `src/dopeval/metrics.py`, `src/dopeval/gates.py`, `src/dopeval/suites.py` |
 | Execution and evaluation flows | Lifecycle orchestration from scoped execution through aggregation, gating, and baseline construction | `src/dopeval/context.py`, `src/dopeval/run.py`, `src/dopeval/gates.py`, `src/dopeval/baseline.py`, `src/dopeval/flows.py` | `src/dopeval/context.py`, `src/dopeval/run.py`, `src/dopeval/baseline.py` |
 | External boundaries | JSON/filesystem codecs and isolated loading of user-owned Python suites | `src/dopeval/artifacts.py`, `src/dopeval/codecs.py`, `src/dopeval/suites.py` | `src/dopeval/artifacts.py`, `src/dopeval/codecs.py`, `src/dopeval/suites.py` |
 | CLI and reporting | Argument dispatch plus deterministic construction and rendering of reports | `src/dopeval/__main__.py`, `src/dopeval/inspect.py`, `src/dopeval/baseline_diff.py` | `src/dopeval/__main__.py`, `src/dopeval/inspect.py`, `src/dopeval/baseline_diff.py` |
 | User-authored suites | Imperative tests, executions, metrics, lifecycle hooks, fingerprint, and explicit split manifest | suite directories | `example/suite.py` |
-| Tests and contracts | Unit, lifecycle/integration, public API, and distribution contracts | `tests/` | `tests/test_run.py`, `tests/test_flows.py`, `tests/test_api.py`, `tests/test_distribution.py` |
+| Tests and contracts | Unit, lifecycle/integration, and installed-distribution contracts | `tests/` | `tests/test_run.py`, `tests/test_flows.py`, `tests/test_distribution.py` |
 
 ## Golden examples (follow these)
 
 ### Public API and extension contracts
 
-- **References:** `src/dopeval/__init__.py`, `src/dopeval/codecs.py` (`ResultCodec`), `tests/test_api.py`
-- **Why canonical:** `src/dopeval/__init__.py` keeps the top-level authoring surface intentionally narrow; `ResultCodec` is the small structural protocol for a supported extension point; `tests/test_api.py` pins both top-level and owning-module exports. The API test was added in the latest package-contract commit (`6aede5e`).
+- **References:** `src/dopeval/__init__.py`, `src/dopeval/codecs.py` (`ResultCodec`)
+- **Why canonical:** `src/dopeval/__init__.py` keeps the top-level authoring surface intentionally narrow; `ResultCodec` is the small structural protocol for a supported extension point. Export declarations are reviewed as code rather than mirrored in tests.
 - **Key idioms:** define explicit `__all__`; expose authoring conveniences at the package root; expose specialist contracts from their owning module; use a minimal `Protocol` when callers provide behavior; contract-test both intended exports and intended absences.
 - **Caveat:** a type being useful internally does not make it a top-level export.
 - **Confidence:** **high** — explicit export assertions and approved public API decisions.
@@ -73,8 +73,8 @@ _Generated 2026-10-15. Stack: Python 3.11+; Pydantic 2; pytest; mypy strict. Con
 
 ### Tests and contracts
 
-- **References:** `tests/test_run.py`, `tests/test_metrics.py`; `tests/test_suites.py`, `tests/test_flows.py`; `tests/test_api.py`, `tests/test_distribution.py`
-- **Why canonical:** these form deliberate layers: runtime/domain unit contracts; suite-loading and end-to-end flow contracts; and public package/distribution contracts. API and built-distribution coverage remain explicit rather than relying on source-only tests.
+- **References:** `tests/test_run.py`, `tests/test_metrics.py`; `tests/test_suites.py`, `tests/test_flows.py`; `tests/test_distribution.py`
+- **Why canonical:** these form deliberate layers: runtime/domain unit contracts, suite-loading and end-to-end flow contracts, and an installed-wheel smoke contract. Static export and metadata declarations are reviewed directly instead of mirrored in tests.
 - **Key idioms:** assert full records or boundary payloads when schema matters; test success, invalid content, lifecycle cleanup, and replay; use temporary suite modules/files for loader behavior; keep installed-wheel and docs checks at the outer contract layer; pin exception classes/messages where they are user-visible compatibility.
 - **Caveat:** choose the narrowest layer that proves the contract; do not make every behavior an expensive distribution or flow test.
 - **Confidence:** **high** — broad direct coverage with distinct responsibilities.

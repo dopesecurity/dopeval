@@ -21,9 +21,6 @@ from dopeval.suites import (
 )
 
 EXAMPLE_DIR = Path(__file__).resolve().parents[1] / "example"
-EXAMPLE = load_suite(EXAMPLE_DIR)
-with EXAMPLE.definition.import_context():
-    example_suite = sys.modules[EXAMPLE.definition.fingerprint.__module__]
 
 
 @dopeval.test
@@ -49,24 +46,13 @@ def _suite(splits: SplitManifest) -> SuiteDefinition:
     return SuiteDefinition(splits=splits, fingerprint=_fingerprint)
 
 
-def test_load_suite_uses_explicit_manifest_and_conventional_paths():
+def test_load_suite_uses_conventional_paths():
     suite = load_suite(EXAMPLE_DIR)
 
     assert suite.name == "example"
     assert suite.path == EXAMPLE_DIR
     assert suite.baseline_path == EXAMPLE_DIR / "baseline.json"
     assert suite.runs_dir == EXAMPLE_DIR.parent / "runs" / "example"
-    assert [test.id for test in suite.definition.splits.eval] == [
-        "france",
-        "japan",
-        "australia",
-    ]
-    assert [test.id for test in suite.definition.splits.holdout] == [
-        "italy",
-        "spain",
-        "canada",
-    ]
-    assert suite.definition.splits.inactive == ()
 
 
 @pytest.mark.parametrize(

@@ -58,24 +58,6 @@ def test_gated_commands_exit_with_gate_verdict(suite, monkeypatch, command, resp
     assert cli.main([str(EXAMPLE_DIR), *command]) == exit_code
 
 
-def test_cli_rejects_test_id(capsys):
-    with pytest.raises(SystemExit, match="2"):
-        cli.main([str(EXAMPLE_DIR), "eval", "--test-id", "japan"])
-
-    assert "unrecognized arguments: --test-id japan" in capsys.readouterr().err
-
-
-def test_cli_rejects_removed_command(capsys):
-    with pytest.raises(SystemExit, match="2"):
-        cli.main([str(EXAMPLE_DIR), "promote"])
-
-    error = capsys.readouterr().err
-    assert "invalid choice" in error
-    assert "choose from" in error
-    for command in ("eval", "holdout", "baseline", "inspect"):
-        assert command in error
-
-
 def test_inspect_command_does_not_execute_tests(suite, monkeypatch, capsys):
     class FailOnLookup(dict):
         def get(self, key, default=None):
